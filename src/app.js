@@ -1,5 +1,6 @@
-import {APPROX_DOWNLOAD_MB, BINA_CACHE_NAME, BINA_CANDIDATE_SHA256, BINA_SOURCE_STEP, PROMPTS} from './config.js';
-import {BinaClient, LayoutClient, modelResolveBase} from './bina-client.js';
+import {APPROX_DOWNLOAD_MB, BINA_CACHE_NAME, BINA_CANDIDATE_SHA256, BINA_SOURCE_STEP, PROMPTS,
+  MICRO_BASE, MICRO_CACHE_NAME, MICRO_DOWNLOAD_MB, MICRO_READER} from './config.js';
+import {BinaClient, LayoutClient, MicroscopyClient, modelResolveBase} from './bina-client.js';
 import {baseName, toDocx, toMarkdown, toText} from './exporters.js';
 
 const $ = (id) => document.getElementById(id);
@@ -9,15 +10,29 @@ const MAX_IMAGE_PIXELS = 20_000_000;
 const MAX_IMAGE_WIDTH = 1600; // wider images are slow and the model shrinks them to 1664 anyway
 
 const state = {
-  client: null,        // BinaClient once the model is loaded
-  loading: null,       // Promise while the model loads
+  client: null,        // BinaClient (Koochik) once loaded
+  loading: null,       // Promise while Koochik loads
+  micro: null,         // MicroscopyClient once loaded
+  microLoading: null,  // Promise while Microscopy loads
   layout: null,
   files: [],           // {id, file, isPdf, pageCount, status}
   docs: [],            // results, see exporters.js
   running: false,
   stopping: false,
   gpuOk: false,
+  gpuBanner: false,    // the WebGPU check found a problem worth showing (Koochik only)
 };
+
+// Which model runs: 'microscopy' (default, small, CPU) or 'koochik' (large, WebGPU).
+const MODEL_KEY = 'farsi-ocr:model';
+const currentModel = () => $('model-choice').value;
+const MODEL_NOTES = {
+  microscopy: `مدل سبک بینا (Microscopy): بار اول حدود ${fa(MICRO_DOWNLOAD_MB)} مگابایت دانلود می‌شود و روی CPU همین مرورگر اجرا می‌شود؛ کارت گرافیک لازم نیست. هر صفحه معمولاً چند ثانیه طول می‌کشد.`,
+  koochik: `مدل بزرگ بینا (Koochik): بار اول حدود ${fa(APPROX_DOWNLOAD_MB)} مگابایت از Hugging Face دانلود می‌شود و به WebGPU (کارت گرافیک) نیاز دارد. کندتر است ولی حالت Markdown (عنوان و جدول) هم دارد.`,
+};
+const modelLoaded = () => currentModel() === 'microscopy' ? !!state.micro : !!state.client;
+const modelBusy = () => !!(state.loading || state.microLoading);
+const modelUsable = () => currentModel() === 'microscopy' || state.gpuOk;
 
 // ---------------------------------------------------------------------------
 // WebGPU check
@@ -79,11 +94,12 @@ function showGpuInfo(adapter) {
   el.innerHTML = `کارت گرافیک: <b dir="ltr">${name.replace(/[<>&]/g, '')}</b>${tip}`;
 }
 
-async function modelIsCached() {
+async function modelIsCached(model) {
+  const [name, file] = model === 'microscopy' ? [MICRO_CACHE_NAME, MICRO_READER] : [BINA_CACHE_NAME, 'decoder.int4.onnx.data'];
   try {
-    if (!(await caches.has(BINA_CACHE_NAME))) return false;
-    const keys = await (await caches.open(BINA_CACHE_NAME)).keys();
-    return keys.some((r) => r.url.includes('decoder.int4.onnx.data'));
+    if (!(await caches.has(name))) return false;
+    const keys = await (await caches.open(name)).keys();
+    return keys.some((r) => r.url.includes(file));
   } catch { return false; }
 }
 
@@ -105,6 +121,59 @@ const STAGES = {
 };
 
 function loadModel() {
+  return currentModel() === 'microscopy' ? loadMicroscopy() : loadKoochik();
+}
+
+function loadMicroscopy() {
+  if (state.micro) return Promise.resolve(state.micro);
+  if (state.microLoading) return state.microLoading;
+  const status = $('model-status'), bar = $('model-progress');
+  status.classList.remove('error');
+  $('clear-cache').disabled = true;
+  $('model-state').textContent = 'در حال بارگذاری';
+  status.textContent = 'در حال آماده‌سازی…';
+  setBar(bar, null);
+  const downloads = new Map();
+  const client = new MicroscopyClient({
+    onDownload: (m) => {
+      downloads.set(m.url, m);
+      let loaded = 0, total = 0, cached = true;
+      for (const d of downloads.values()) { loaded += d.loaded; total += d.total || d.loaded; cached &&= d.cached; }
+      setBar(bar, loaded / Math.max(total, MICRO_DOWNLOAD_MB * 1e6));
+      status.textContent = cached ? 'خواندن مدل از حافظهٔ مرورگر…' : `دانلود مدل: ${mb(loaded)} از حدود ${fa(MICRO_DOWNLOAD_MB)} مگابایت`;
+    },
+  });
+  state.microLoading = client.initialize({base: MICRO_BASE, reader: MICRO_READER, cacheName: MICRO_CACHE_NAME}).then((ready) => {
+    state.micro = client;
+    status.textContent = `مدل آماده است (${(ready.milliseconds / 1000).toFixed(1)} ثانیه). حالا فایل‌ها را اضافه کنید.`;
+    bar.hidden = true;
+    showModelState();
+    return client;
+  }).catch((error) => {
+    client.close();
+    $('model-state').textContent = 'خطا';
+    status.classList.add('error');
+    status.textContent = 'بارگذاری مدل ناموفق بود: ' + friendlyError(error);
+    bar.hidden = true;
+    throw error;
+  }).finally(() => {
+    state.microLoading = null;
+    $('clear-cache').disabled = false;
+    updateButtons();
+  });
+  updateButtons();
+  return state.microLoading;
+}
+
+// Chip and button text for the selected model.
+function showModelState() {
+  const ready = modelLoaded();
+  $('model-state').textContent = ready ? 'آماده' : 'آماده نشده';
+  $('model-state').classList.toggle('ok', ready);
+  $('load-model').textContent = ready ? 'مدل بارگذاری شد' : 'بارگذاری مدل';
+}
+
+function loadKoochik() {
   if (state.client) return Promise.resolve(state.client);
   if (state.loading) return state.loading;
   const status = $('model-status'), bar = $('model-progress');
@@ -144,11 +213,9 @@ function loadModel() {
       throw new Error('نسخهٔ مدل با نسخهٔ مورد انتظار یکی نیست');
     }
     state.client = client;
-    $('model-state').textContent = 'آماده';
-    $('model-state').classList.add('ok');
     status.textContent = `مدل آماده است (${(ready.timing.totalMilliseconds / 1000).toFixed(1)} ثانیه). حالا فایل‌ها را اضافه کنید.`;
     bar.hidden = true;
-    $('load-model').textContent = 'مدل بارگذاری شد';
+    showModelState();
     return client;
   }).catch((error) => {
     client?.close();
@@ -156,7 +223,6 @@ function loadModel() {
     status.classList.add('error');
     status.textContent = 'بارگذاری مدل ناموفق بود: ' + friendlyError(error);
     bar.hidden = true;
-    $('load-model').disabled = !state.gpuOk;
     throw error;
   }).finally(() => {
     state.loading = null;
@@ -225,9 +291,12 @@ function renderFiles() {
 }
 
 function updateButtons() {
-  $('start').disabled = state.running || !state.gpuOk || !state.files.length;
+  $('start').disabled = state.running || !modelUsable() || !state.files.length;
   $('stop').disabled = !state.running;
-  $('load-model').disabled = !state.gpuOk || !!state.client || !!state.loading;
+  $('load-model').disabled = !modelUsable() || modelLoaded() || modelBusy();
+  $('model-choice').disabled = state.running || modelBusy();
+  $('mode').disabled = currentModel() === 'microscopy';
+  $('pdf-width').disabled = currentModel() === 'microscopy';
   $('file-input').disabled = state.running;
 }
 
@@ -272,30 +341,37 @@ function whiteCanvas(width, height) {
   return {canvas, ctx};
 }
 
-async function imageToPng(file) {
+async function imageToCanvas(file, maxWidth = Infinity) {
   const bitmap = await createImageBitmap(file, {imageOrientation: 'from-image'});
   let {width, height} = bitmap;
-  const scale = Math.min(1, MAX_IMAGE_WIDTH / width, Math.sqrt(MAX_IMAGE_PIXELS / (width * height)));
+  const scale = Math.min(1, maxWidth / width, Math.sqrt(MAX_IMAGE_PIXELS / (width * height)));
   width = Math.max(1, Math.round(width * scale));
   height = Math.max(1, Math.round(height * scale));
   const {canvas, ctx} = whiteCanvas(width, height);
   ctx.imageSmoothingQuality = 'high';
   ctx.drawImage(bitmap, 0, 0, width, height);
   bitmap.close();
-  return canvasToPng(canvas);
+  return canvas;
 }
 
-async function pdfPageToPng(pdf, number, targetWidth) {
+const imageToPng = async (file) => canvasToPng(await imageToCanvas(file, MAX_IMAGE_WIDTH));
+
+// targetWidth in pixels, or {dpi} (Microscopy reads PDFs best at 200 dpi).
+async function pdfPageToCanvas(pdf, number, targetWidth) {
   const page = await pdf.getPage(number);
   const unit = page.getViewport({scale: 1});
-  let scale = Math.min(4, targetWidth / unit.width);
+  let scale = Math.min(4, typeof targetWidth === 'object' ? targetWidth.dpi / 72 : targetWidth / unit.width);
+  if (unit.width * unit.height * scale * scale > MAX_IMAGE_PIXELS) scale = Math.sqrt(MAX_IMAGE_PIXELS / (unit.width * unit.height));
   if (unit.height * scale > 4000) scale = 4000 / unit.height; // very tall pages
   const viewport = page.getViewport({scale});
   const {canvas, ctx} = whiteCanvas(Math.ceil(viewport.width), Math.ceil(viewport.height));
   await page.render({canvas, canvasContext: ctx, viewport, background: '#ffffff'}).promise;
   page.cleanup();
-  return canvasToPng(canvas);
+  return canvas;
 }
+
+const pdfPageToPng = async (pdf, number, targetWidth) => canvasToPng(await pdfPageToCanvas(pdf, number, targetWidth));
+const canvasPixels = (canvas) => canvas.getContext('2d').getImageData(0, 0, canvas.width, canvas.height);
 
 function parsePages(spec, count) {
   spec = spec.trim().replace(/[۰-۹]/g, (d) => '۰۱۲۳۴۵۶۷۸۹'.indexOf(d)).replace(/[،,]/g, ',');
@@ -330,7 +406,10 @@ function fmtDuration(sec) {
 }
 
 class Progress {
-  constructor(totalPages) {
+  // Work is counted in patches (Koochik) or pages (Microscopy, key/defaultRate set).
+  constructor(totalPages, key = 'farsi-ocr:sec-per-patch', defaultRate = DEFAULT_SECONDS_PER_PATCH) {
+    this.key = key;
+    this.defaultRate = defaultRate;
     this.totalPages = totalPages;
     this.laidOutPages = 0;
     this.knownPatches = 0;    // patches of pages already split into blocks
@@ -351,11 +430,11 @@ class Progress {
   get rate() {
     if (this.measured) return this.doneSeconds / this.donePatches;
     // speed remembered from an earlier run on this computer
-    try { const saved = +localStorage.getItem('farsi-ocr:sec-per-patch'); if (saved > 0) return saved; } catch {}
-    return DEFAULT_SECONDS_PER_PATCH;
+    try { const saved = +localStorage.getItem(this.key); if (saved > 0) return saved; } catch {}
+    return this.defaultRate;
   }
   saveRate() {
-    try { if (this.measured) localStorage.setItem('farsi-ocr:sec-per-patch', String(this.rate)); } catch {}
+    try { if (this.measured) localStorage.setItem(this.key, String(this.rate)); } catch {}
   }
   get fraction() {
     return Math.min(1, (this.donePatches + this.current * this.currentPatches) / this.totalPatches);
@@ -394,14 +473,15 @@ async function run() {
   renderFiles();
   const status = $('run-status'), bar = $('run-progress');
   status.classList.remove('error');
-  const mode = $('mode').value;
+  const model = currentModel();
+  const mode = model === 'microscopy' ? 'text' : $('mode').value;
   const prompt = PROMPTS[mode];
   const pdfWidth = +$('pdf-width').value;
   const started = performance.now();
 
   try {
     const client = await loadModel();
-    state.layout ??= new LayoutClient();
+    if (model === 'koochik') state.layout ??= new LayoutClient();
 
     // Plan the work first so progress is meaningful.
     const jobs = [];
@@ -414,7 +494,9 @@ async function run() {
     }
     const totalPages = jobs.reduce((n, j) => n + j.pages.length, 0);
     let donePages = 0;
-    const progress = new Progress(totalPages);
+    const progress = model === 'microscopy'
+      ? new Progress(totalPages, 'farsi-ocr:sec-per-page-microscopy', 3)
+      : new Progress(totalPages);
     showEta(progress);
     $('results-card').hidden = false;
 
@@ -434,6 +516,29 @@ async function run() {
         const where = `${job.entry.file.name}${job.pdf ? ` — صفحهٔ ${fa(number)}` : ''}`;
         status.textContent = `${where}: آماده‌سازی تصویر…`;
         setBar(bar, progress.fraction);
+
+        if (model === 'microscopy') {
+          const canvas = job.pdf ? await pdfPageToCanvas(job.pdf, number, {dpi: 200}) : await imageToCanvas(job.entry.file);
+          progress.addPage([{patches: 1}]);
+          progress.currentPatches = 1;
+          progress.current = 0.1;
+          showEta(progress);
+          status.textContent = `${where}: خواندن متن…`;
+          const pageStart = performance.now();
+          const result = await client.run(canvasPixels(canvas));
+          canvas.width = canvas.height = 0;
+          progress.donePatches += 1;
+          progress.doneSeconds += (performance.now() - pageStart) / 1000;
+          progress.current = 0;
+          progress.saveRate();
+          setBar(bar, progress.fraction);
+          showEta(progress);
+          page.text = result.text;
+          view.textarea.value = page.text;
+          view.wrap.classList.remove('working');
+          donePages++;
+          continue;
+        }
 
         const png = job.pdf ? await pdfPageToPng(job.pdf, number, pdfWidth) : await imageToPng(job.entry.file);
         const {regions} = await state.layout.partition(png);
@@ -575,7 +680,7 @@ async function init() {
 
   $('load-model').onclick = () => loadModel().catch(() => {});
   $('start').onclick = run;
-  $('stop').onclick = () => { state.stopping = true; state.client?.cancel(); $('run-status').textContent = 'در حال توقف…'; };
+  $('stop').onclick = () => { state.stopping = true; if (currentModel() === 'koochik') state.client?.cancel(); $('run-status').textContent = 'در حال توقف…'; };
   $('clear-results').onclick = () => { state.docs = []; $('results').replaceChildren(); $('results-card').hidden = true; };
   $('copy-all').onclick = async () => {
     try { await navigator.clipboard.writeText(toText(state.docs)); $('copy-all').textContent = 'کپی شد ✓'; }
@@ -584,25 +689,51 @@ async function init() {
   };
   document.querySelectorAll('[data-export]').forEach((b) => { b.onclick = () => exportAs(b.dataset.export); });
   $('clear-cache').onclick = async () => {
-    if (state.running || state.loading) return;
-    state.client?.close();
-    state.client = null;
-    await caches.delete(BINA_CACHE_NAME).catch(() => {});
-    $('model-state').textContent = 'آماده نشده';
-    $('model-state').classList.remove('ok');
-    $('load-model').textContent = 'بارگذاری مدل';
+    if (state.running || modelBusy()) return;
+    if (currentModel() === 'microscopy') {
+      state.micro?.close();
+      state.micro = null;
+      await caches.delete(MICRO_CACHE_NAME).catch(() => {});
+    } else {
+      state.client?.close();
+      state.client = null;
+      await caches.delete(BINA_CACHE_NAME).catch(() => {});
+    }
+    showModelState();
     $('model-status').textContent = 'مدل از حافظهٔ مرورگر پاک شد.';
     updateButtons();
   };
 
+  const choice = $('model-choice');
+  try { if (localStorage.getItem(MODEL_KEY) === 'koochik') choice.value = 'koochik'; } catch {}
+  choice.onchange = () => {
+    try { localStorage.setItem(MODEL_KEY, currentModel()); } catch {}
+    $('model-status').textContent = '';
+    $('model-status').classList.remove('error');
+    $('model-progress').hidden = true;
+    applyModelChoice();
+  };
+  applyModelChoice();
+
   state.gpuOk = await checkWebGPU();
-  if (!state.gpuOk) {
-    $('model-note').textContent = 'تا وقتی WebGPU در دسترس نباشد، مدل اجرا نمی‌شود.';
-  } else if (await modelIsCached()) {
-    $('model-note').textContent = 'مدل قبلاً در این مرورگر ذخیره شده و بدون دانلود دوباره بالا می‌آید.';
-  }
+  state.gpuBanner = !$('gpu-banner').hidden;
   if (navigator.storage?.persist) navigator.storage.persist().catch(() => {});
+  applyModelChoice();
+}
+
+async function applyModelChoice() {
+  const model = currentModel();
+  const koochik = model === 'koochik';
+  $('gpu-banner').hidden = !koochik || !state.gpuBanner;
+  $('gpu-info').hidden = !koochik || !$('gpu-info').innerHTML;
+  let note = MODEL_NOTES[model];
+  if (koochik && !state.gpuOk) note += ' تا وقتی WebGPU در دسترس نباشد، این مدل اجرا نمی‌شود.';
+  $('model-note').textContent = note;
+  showModelState();
   updateButtons();
+  if (await modelIsCached(model) && currentModel() === model && !modelLoaded()) {
+    $('model-note').textContent = note + ' این مدل قبلاً در این مرورگر ذخیره شده و بدون دانلود دوباره بالا می‌آید.';
+  }
 }
 
 init();

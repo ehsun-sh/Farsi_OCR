@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>OCR فارسی با مدل بینا</title>
-  <meta name="description" content="تبدیل عکس و PDF فارسی به متن، Word و Markdown با مدل Bina 0.4 Koochik؛ همه‌چیز روی مرورگر خودتان اجرا می‌شود.">
+  <meta name="description" content="تبدیل عکس و PDF فارسی به متن، Word و Markdown با مدل‌های Bina 0.4 (Microscopy و Koochik)؛ همه‌چیز روی مرورگر خودتان اجرا می‌شود.">
   <link rel="icon" href="favicon.png" type="image/png">
   <link rel="apple-touch-icon" href="apple-touch-icon.png">
   <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -36,8 +36,9 @@
     <div class="wrap">
       <h1>OCR فارسی</h1>
       <p class="lead">عکس یا PDF فارسی را بدهید و متن را به‌صورت <b>TXT</b>، <b>Word</b> یا <b>Markdown</b> بگیرید.
-        تشخیص متن با مدل <a href="https://huggingface.co/Reza2kn/Bina-0.4-Koochik" target="_blank" rel="noopener">بینا (Bina 0.4 Koochik)</a> انجام می‌شود.</p>
-      <p class="privacy">🔒 همه‌چیز روی همین مرورگر و با کارت گرافیک خودتان اجرا می‌شود؛ هیچ فایلی به سرور فرستاده نمی‌شود.</p>
+        تشخیص متن با مدل‌های بینا انجام می‌شود: <a href="https://huggingface.co/Reza2kn/Bina-0.4-Microscopy" target="_blank" rel="noopener" dir="ltr">Bina 0.4 Microscopy</a> (سریع و سبک، پیش‌فرض)
+        و <a href="https://huggingface.co/Reza2kn/Bina-0.4-Koochik" target="_blank" rel="noopener" dir="ltr">Bina 0.4 Koochik</a> (مدل بزرگ).</p>
+      <p class="privacy">🔒 همه‌چیز روی همین مرورگر و کامپیوتر خودتان اجرا می‌شود؛ هیچ فایلی به سرور فرستاده نمی‌شود.</p>
     </div>
   </section>
 
@@ -49,8 +50,14 @@
         <h2><span class="step">۱</span> مدل</h2>
         <span id="model-state" class="chip">آماده نشده</span>
       </div>
+      <label class="model-pick">انتخاب مدل
+        <select id="model-choice">
+          <option value="microscopy" selected>Bina 0.4 Microscopy — سریع و سبک، بدون کارت گرافیک (پیشنهادی)</option>
+          <option value="koochik">Bina 0.4 Koochik — مدل بزرگ، WebGPU، با حالت Markdown</option>
+        </select>
+      </label>
       <p id="gpu-info" class="small muted" hidden></p>
-      <p id="model-note" class="muted">بار اول حدود ۷۷۰ مگابایت از Hugging Face دانلود می‌شود و در مرورگر ذخیره می‌ماند؛ دفعه‌های بعد سریع بالا می‌آید.</p>
+      <p id="model-note" class="muted"></p>
       <div class="progress" id="model-progress" hidden><div class="bar"></div></div>
       <p id="model-status" class="status" role="status"></p>
       <div class="row">
@@ -72,7 +79,7 @@
       <details class="options">
         <summary>تنظیمات</summary>
         <div class="opt-grid">
-          <label>نوع خروجی مدل
+          <label>نوع خروجی (فقط مدل Koochik)
             <select id="mode">
               <option value="text" selected>متن ساده (پیشنهادی)</option>
               <option value="markdown">Markdown با عنوان و جدول (آزمایشی)</option>
@@ -81,7 +88,7 @@
           <label>صفحه‌های PDF
             <input id="pages" type="text" placeholder="همه؛ مثلا 1-3, 5" dir="ltr">
           </label>
-          <label>کیفیت رندر PDF
+          <label>کیفیت رندر PDF (فقط مدل Koochik)
             <select id="pdf-width">
               <option value="1000">سریع</option>
               <option value="1240" selected>معمولی (پیشنهادی)</option>
@@ -118,7 +125,7 @@
       <div class="card-head">
         <h2><span class="step">⬇</span> دانلود برنامه برای کامپیوتر</h2>
       </div>
-      <p>برایتان کند است؟ نسخهٔ وب با WebGPU اجرا می‌شود و روی بیشتر کامپیوترها کند است. برنامهٔ کامپیوتر همین مدل بینا را
+      <p>مدل بزرگ Koochik در مرورگر با WebGPU اجرا می‌شود و روی بیشتر کامپیوترها کند است. برنامهٔ کامپیوتر همین مدل را
         مستقیم روی CPU خود کامپیوتر اجرا می‌کند و خیلی سریع‌تر است (روی یک لپ‌تاپ معمولی، سه خط متن در حدود ۷ ثانیه).
         نصب لازم ندارد و مثل همین صفحه عکس و PDF می‌گیرد و Word، TXT و Markdown می‌دهد.</p>
       <div class="os-grid">
@@ -140,14 +147,23 @@
 
   <footer class="wrap foot">
     <p>
-      این برنامه از مدل <a href="https://huggingface.co/Reza2kn/Bina-0.4-Koochik" target="_blank" rel="noopener">Bina 0.4 Koochik</a>
+      مدل پیش‌فرض <a href="https://huggingface.co/Reza2kn/Bina-0.4-Microscopy" target="_blank" rel="noopener">Bina 0.4 Microscopy</a>
+      (ساختهٔ <a href="https://huggingface.co/Reza2kn" target="_blank" rel="noopener">Reza2kn</a>) و نسخهٔ مرورگری آن
+      <a href="https://huggingface.co/Reza2kn/Bina-0.4-Microscopy-ONNX" target="_blank" rel="noopener">Bina-0.4-Microscopy-ONNX</a>
+      است که بدون تغییر و تحت مجوز <a href="https://creativecommons.org/licenses/by-nc/4.0/" target="_blank" rel="noopener">CC BY-NC 4.0</a> (فقط استفادهٔ غیرتجاری) استفاده می‌شود
+      (<a href="microscopy/NOTICE.txt" target="_blank">اطلاعات مجوز</a>).
+    </p>
+    <p>
+      مدل دوم <a href="https://huggingface.co/Reza2kn/Bina-0.4-Koochik" target="_blank" rel="noopener">Bina 0.4 Koochik</a>
       (ساختهٔ <a href="https://huggingface.co/Reza2kn" target="_blank" rel="noopener">Reza2kn</a>، بر پایهٔ NVIDIA Nemotron-3.5-Parse)
       و نسخهٔ مرورگری آن <a href="https://huggingface.co/Reza2kn/Bina-0.4-Koochik-ONNX-WebGPU-INT4" target="_blank" rel="noopener">Bina-0.4-Koochik-ONNX-WebGPU-INT4</a>
       استفاده می‌کند. مدل و کد اجرای آن تحت مجوز <a href="bina/LICENSE" target="_blank">OpenMDW-1.1</a> منتشر شده‌اند.
     </p>
     <p class="small muted">
+      Model: Bina 0.4 Microscopy by Reza2kn, licensed under CC BY-NC 4.0 (non-commercial use only).
       Model: Bina 0.4 Koochik by Reza2kn — Copyright (c) 2026 NVIDIA CORPORATION &amp; AFFILIATES, licensed under OpenMDW-1.1.
       Third-party notices: <a href="bina/custom-runtime/ONNXRUNTIME-LICENSE" target="_blank" dir="ltr">ONNX Runtime</a> ·
+      <a href="vendor/ort/LICENSE" target="_blank" dir="ltr">ONNX Runtime Web</a> ·
       <a href="bina/licenses/@huggingface-tokenizers-LICENSE" target="_blank" dir="ltr">tokenizers</a> ·
       <a href="bina/licenses/fast-png-LICENSE" target="_blank" dir="ltr">fast-png</a> ·
       <a href="vendor/pdfjs/LICENSE" target="_blank" dir="ltr">pdf.js</a> ·

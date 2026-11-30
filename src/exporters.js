@@ -121,9 +121,9 @@ export async function toDocx(docs) {
     };
   });
   const document = new docx.Document({
-    creator: 'Farsi OCR (Bina 0.4 Koochik)',
+    creator: 'Farsi OCR (Bina 0.4)',
     title: baseName(docs),
-    description: 'Text recognised with the Bina 0.4 Koochik OCR model',
+    description: 'Text recognised with a Bina 0.4 OCR model',
     styles: {
       default: {document: {run: {font: FONT, size: 24, rightToLeft: true}, paragraph: {spacing: {after: 80}}}},
     },

@@ -15,3 +15,13 @@ export const PROMPTS = {
   text: '</s><s><predict_text_in_pic>',
   markdown: '</s><s><output_markdown><predict_text_in_pic>',
 };
+
+// Bina 0.4 Microscopy (the default model): a small line detector + CTC reader
+// that runs on the CPU with ONNX Runtime Web (WASM). Its files are copied at
+// build time from this pinned revision into dist/microscopy/<revision>/.
+export const MICRO_REPO = 'Reza2kn/Bina-0.4-Microscopy-ONNX';
+export const MICRO_REVISION = 'df8b1d9cee88e0d735016de2db732b62bee11889';
+export const MICRO_BASE = `/microscopy/${MICRO_REVISION.slice(0, 8)}/`;
+export const MICRO_CACHE_NAME = `bina-0.4-microscopy-${MICRO_REVISION.slice(0, 8)}`;
+export const MICRO_READER = 'reader.int8.onnx';
+export const MICRO_DOWNLOAD_MB = 15;

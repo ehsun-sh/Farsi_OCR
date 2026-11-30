@@ -51,16 +51,44 @@ const WORKER_PATCHES = [
   ],
 ];
 
-const sha256 = (buf) => createHash('sha256').update(buf).digest('hex');
+// Bina 0.4 Microscopy (Reza2kn, CC BY-NC 4.0): browser runtime and weights,
+// copied unmodified into dist/microscopy/<revision>/ (all files are small).
+// Keep in sync with src/config.js. Hashes: sha256 for weights, git blob sha1 for text files.
+const MICRO_REPO = 'Reza2kn/Bina-0.4-Microscopy-ONNX';
+const MICRO_REVISION = 'df8b1d9cee88e0d735016de2db732b62bee11889';
+const MICRO_RESOLVE = `https://huggingface.co/${MICRO_REPO}/resolve/${MICRO_REVISION}/`;
+const MICRO_FILES = {
+  'microscopy.js': 'git:44d854cfa565d4099fab0a63ca7aa94c38b9cc50',
+  'vocab.json': 'git:a7b47cb32bc04ac4a868582886e93f619555f723',
+  'vocab_bidi.json': 'git:0e85e32b6d7b48634b193dfbe21cf9f1ee1610b1',
+  'README.md': 'git:113eff5abb50b697f8669f0e5885d7511056e086',
+  'det_main.onnx': '7e7c165543674861b21d38fe69705ad4ca651cdc068cf28ca1fbf8a93cade48b',
+  'det_print.onnx': '1dc6aea3a33db941c0cb991d9820dc81cdbd3e8807aa9ef5a4b9b60d207bd8ff',
+  'reader.int8.onnx': '6f63a4f371541961c46afe32a7887ff73d173458187eca2971bfd80a06c308e2',
+};
+const MICRO_NOTICE = `Bina 0.4 Microscopy by Reza2kn
+https://huggingface.co/Reza2kn/Bina-0.4-Microscopy
+Browser runtime and weights: https://huggingface.co/${MICRO_REPO} (revision ${MICRO_REVISION})
 
-async function download(path, expected) {
+Licensed under the Creative Commons Attribution-NonCommercial 4.0 International
+license (CC BY-NC 4.0): https://creativecommons.org/licenses/by-nc/4.0/
+Non-commercial use only. The files in this folder are redistributed unmodified.
+Farsi OCR is a free, non-commercial site.
+`;
+
+const sha256 = (buf) => createHash('sha256').update(buf).digest('hex');
+const gitBlobSha1 = (buf) => createHash('sha1').update(`blob ${buf.length}\0`).update(buf).digest('hex');
+
+async function download(path, hash, resolve = BINA_RESOLVE) {
+  const git = hash.startsWith('git:');
+  const expected = git ? hash.slice(4) : hash;
   for (let attempt = 1; ; attempt++) {
     try {
-      const response = await fetch(BINA_RESOLVE + path);
+      const response = await fetch(resolve + path);
       if (!response.ok) throw new Error(`HTTP ${response.status}`);
       const buf = Buffer.from(await response.arrayBuffer());
-      const got = sha256(buf);
-      if (got !== expected) throw new Error(`SHA-256 mismatch for ${path}: ${got}`);
+      const got = git ? gitBlobSha1(buf) : sha256(buf);
+      if (got !== expected) throw new Error(`Hash mismatch for ${path}: ${got}`);
       return buf;
     } catch (error) {
       if (attempt >= 4) throw new Error(`Could not download ${path} from Hugging Face: ${error.message}`);
@@ -106,12 +134,25 @@ await cp(join(pdfjs, 'wasm'), join(dist, 'vendor/pdfjs/wasm'), {recursive: true}
 await cp(join(pdfjs, 'LICENSE'), join(dist, 'vendor/pdfjs/LICENSE'));
 await cp(join(nm, 'docx/dist/index.iife.js'), join(dist, 'vendor/docx/docx.iife.js'));
 await cp(join(nm, 'docx/LICENSE'), join(dist, 'vendor/docx/LICENSE'));
+// ONNX Runtime Web (CPU/WASM build) for Bina 0.4 Microscopy.
+const ortDist = join(nm, 'onnxruntime-web/dist');
+for (const f of ['ort.wasm.min.mjs', 'ort-wasm-simd-threaded.mjs', 'ort-wasm-simd-threaded.wasm']) {
+  await cp(join(ortDist, f), join(dist, 'vendor/ort', f));
+}
+await put('microscopy/NOTICE.txt', MICRO_NOTICE);
 
 // --- Bina runtime -----------------------------------------------------------
 if (process.env.BINA_SKIP_DOWNLOAD) {
   console.warn('BINA_SKIP_DOWNLOAD is set: dist/bina/ was not created (UI-only build, OCR will not work).');
   process.exit(0);
 }
+for (const [path, hash] of Object.entries(MICRO_FILES)) {
+  const buf = await download(path, hash, MICRO_RESOLVE);
+  await put(`microscopy/${MICRO_REVISION.slice(0, 8)}/${path}`, buf);
+  console.log('microscopy/' + path);
+}
+await put(`microscopy/${MICRO_REVISION.slice(0, 8)}/NOTICE.txt`, MICRO_NOTICE);
+
 for (const [path, hash] of Object.entries(BINA_FILES)) {
   let buf = await download(path, hash);
   if (path === 'resident/inference-worker.js') {
@@ -127,6 +168,8 @@ for (const [path, hash] of Object.entries(BINA_FILES)) {
     buf = Buffer.from(prelude + '\n' + text, 'utf8');
   }
   await put('bina/' + path, buf);
+  // onnxruntime-web's npm package has no LICENSE file; it is the same MIT license.
+  if (path === 'custom-runtime/ONNXRUNTIME-LICENSE') await put('vendor/ort/LICENSE', buf);
   console.log('bina/' + path);
 }
 

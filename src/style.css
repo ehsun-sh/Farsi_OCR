@@ -154,6 +154,8 @@ html { scroll-padding-top: 76px; }
 
 .options { margin-top: 12px; }
 .options summary { cursor: pointer; color: var(--muted); }
+.model-pick { display: flex; flex-direction: column; gap: 4px; font-size: .9rem; color: var(--muted); margin: 4px 0 10px; }
+.model-pick select { max-width: 100%; }
 .opt-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 12px; margin-top: 10px; }
 .opt-grid label { display: flex; flex-direction: column; gap: 4px; font-size: .9rem; color: var(--muted); }
 select, input[type=text] {

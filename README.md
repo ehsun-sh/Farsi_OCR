@@ -2,8 +2,11 @@
 
 برنامهٔ وب برای تبدیل **عکس** و **PDF** فارسی به متن، با خروجی **TXT**، **Word (.docx)** و **Markdown (.md)**.
 
-تشخیص متن با مدل **[Bina 0.4 Koochik](https://huggingface.co/Reza2kn/Bina-0.4-Koochik)** ساختهٔ [Reza2kn](https://huggingface.co/Reza2kn) انجام می‌شود،
-با نسخهٔ مرورگری آن: [`Reza2kn/Bina-0.4-Koochik-ONNX-WebGPU-INT4`](https://huggingface.co/Reza2kn/Bina-0.4-Koochik-ONNX-WebGPU-INT4).
+مدل پیش‌فرض **[Bina 0.4 Microscopy](https://huggingface.co/Reza2kn/Bina-0.4-Microscopy)** ساختهٔ [Reza2kn](https://huggingface.co/Reza2kn) است
+(تشخیص خط + خوانندهٔ CTC، حدود ۱۵ مگابایت، روی CPU با ONNX Runtime Web و بدون نیاز به WebGPU)،
+با نسخهٔ مرورگری [`Reza2kn/Bina-0.4-Microscopy-ONNX`](https://huggingface.co/Reza2kn/Bina-0.4-Microscopy-ONNX) (مجوز CC BY-NC 4.0، فقط غیرتجاری).
+مدل بزرگ‌تر **[Bina 0.4 Koochik](https://huggingface.co/Reza2kn/Bina-0.4-Koochik)** هم در صفحه قابل انتخاب است،
+با نسخهٔ مرورگری آن: [`Reza2kn/Bina-0.4-Koochik-ONNX-WebGPU-INT4`](https://huggingface.co/Reza2kn/Bina-0.4-Koochik-ONNX-WebGPU-INT4) (WebGPU).
 
 ## چطور کار می‌کند؟
 
@@ -97,6 +100,9 @@ wrangler.jsonc       تنظیمات Worker
 
 ## مجوز و اعتبار (Credits & License)
 
+- **مدل پیش‌فرض:** [Bina 0.4 Microscopy](https://huggingface.co/Reza2kn/Bina-0.4-Microscopy) از Reza2kn، مجوز
+  [CC BY-NC 4.0](https://creativecommons.org/licenses/by-nc/4.0/) (فقط استفادهٔ غیرتجاری). فایل‌های
+  [Bina-0.4-Microscopy-ONNX](https://huggingface.co/Reza2kn/Bina-0.4-Microscopy-ONNX) (revision `df8b1d9c`) هنگام build بدون تغییر در `dist/microscopy/` کپی می‌شوند.
 - **مدل:** [Bina 0.4 Koochik](https://huggingface.co/Reza2kn/Bina-0.4-Koochik) از Reza2kn، بر پایهٔ NVIDIA Nemotron-3.5-Parse؛
   نسخهٔ مرورگری [Bina-0.4-Koochik-ONNX-WebGPU-INT4](https://huggingface.co/Reza2kn/Bina-0.4-Koochik-ONNX-WebGPU-INT4) (checkpoint 18,404).
   وزن‌ها و کد اجرای مدل تحت **OpenMDW-1.1** منتشر شده‌اند — Copyright (c) 2026 NVIDIA CORPORATION & AFFILIATES.

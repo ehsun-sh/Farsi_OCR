@@ -109,3 +109,53 @@ export class LayoutClient {
     });
   }
 }
+
+// Talks to microscopy-worker.js (Bina 0.4 Microscopy on the CPU).
+export class MicroscopyClient {
+  constructor({onDownload = () => {}} = {}) {
+    this.worker = new Worker(new URL('./microscopy-worker.js', import.meta.url), {type: 'module'});
+    this.pending = new Map();
+    this.nextId = 0;
+    this.onDownload = onDownload;
+    this.worker.onmessage = (event) => {
+      const m = event.data;
+      if (m.kind === 'download') { this.onDownload(m); return; }
+      const p = this.pending.get(m.requestId);
+      if (!p) return;
+      this.pending.delete(m.requestId);
+      m.kind === 'error' ? p.reject(new Error(m.error)) : p.resolve(m);
+    };
+    this.worker.onerror = (event) => {
+      const e = new Error(event.message || 'Worker failed to start');
+      for (const p of this.pending.values()) p.reject(e);
+      this.pending.clear();
+    };
+  }
+
+  request(message, transfer = []) {
+    return new Promise((resolve, reject) => {
+      const requestId = ++this.nextId;
+      this.pending.set(requestId, {resolve, reject});
+      this.worker.postMessage({...message, requestId}, transfer);
+    });
+  }
+
+  initialize({base, reader, cacheName}) {
+    return this.request({type: 'initialize', base, reader, cacheName});
+  }
+
+  // imageData: canvas ImageData (RGBA)
+  async run(imageData) {
+    const data = imageData.data.buffer;
+    const reply = await this.request({type: 'run', width: imageData.width, height: imageData.height, data}, [data]);
+    return reply.result;
+  }
+
+  cancel() {}
+
+  close() {
+    for (const p of this.pending.values()) p.reject(new Error('Model worker closed'));
+    this.pending.clear();
+    this.worker.terminate();
+  }
+}
