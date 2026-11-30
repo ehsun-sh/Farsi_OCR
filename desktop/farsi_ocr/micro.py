@@ -32,7 +32,15 @@ def _load_module(model_dir):
     module = importlib.util.module_from_spec(spec)
     sys.modules[name] = module
     spec.loader.exec_module(module)  # adds model_dir to sys.path for bina_rtl
+    # microscopy.py reads vocab.json with Path.read_text() and no encoding, which on
+    # Windows means cp1252 and fails on Persian letters: give it a UTF-8 default.
+    module.ROOT = _Utf8Path(module.ROOT)
     return module
+
+
+class _Utf8Path(type(pathlib.Path())):
+    def read_text(self, encoding=None, *args, **kwargs):
+        return super().read_text(encoding or 'utf-8', *args, **kwargs)
 
 
 class MicroEngine:

@@ -70,7 +70,12 @@ def main(argv):
         return check(a.check)
     log = _writer(a.log)
     if a.model == 'microscopy':
-        return run_micro(a, log)
+        try:
+            return run_micro(a, log)
+        except Exception:
+            import traceback
+            log('FAILED\n' + traceback.format_exc())
+            return 1
     if a.download or not downloads.model_ready():
         log('checking/downloading the model')
         last = [0]
