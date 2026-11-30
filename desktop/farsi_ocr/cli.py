@@ -1,8 +1,9 @@
 """Command-line mode (also used for testing the Windows build).
 
   FarsiOCR.exe --check report.txt
-  FarsiOCR.exe --ocr scan.pdf photo.jpg --out result.docx [--device cpu|cuda|auto] [--mode text|markdown]
-               [--pages 1-3] [--download] [--log run.log]
+  FarsiOCR.exe --ocr scan.pdf photo.jpg --out result.docx [--model microscopy|koochik]
+               [--device cpu|cuda|auto] [--mode text|markdown] [--pages 1-3] [--download] [--log run.log]
+  (--device and --mode apply to the Koochik model only.)
 """
 import argparse
 import pathlib
@@ -27,7 +28,9 @@ def check(report):
     try:
         import onnxruntime as ort
         lines.append(f'onnxruntime {ort.__version__} providers={ort.get_available_providers()}')
-        import numpy, tokenizers, PIL, pypdfium2, docx  # noqa: F401
+        import numpy, tokenizers, PIL, pypdfium2, docx, cv2, rapidfuzz  # noqa: F401
+        lines.append(f'opencv {cv2.__version__} rapidfuzz {rapidfuzz.__version__}')
+        from . import micro  # noqa: F401
         from PySide6 import __version__ as qt
         lines.append(f'numpy {numpy.__version__} tokenizers {tokenizers.__version__} pillow {PIL.__version__} pyside6 {qt}')
         from . import engine, layout, preprocess  # noqa: F401
@@ -37,7 +40,8 @@ def check(report):
         lines.append(f'layout blocks {layout.blocks(rgb)}')
         pre = preprocess.process_pixels(rgb, {'image_mean': [.5] * 3, 'image_std': [.5] * 3})
         lines.append(f"preprocess grid {pre['rows']}x{pre['cols']}")
-        lines.append(f'nvidia driver {downloads.has_nvidia_gpu()} model_ready {downloads.model_ready()} cuda_ready {downloads.cuda_ready()}')
+        lines.append(f'nvidia driver {downloads.has_nvidia_gpu()} model_ready {downloads.model_ready()} '
+                     f'micro_ready {downloads.micro_ready()} cuda_ready {downloads.cuda_ready()}')
         lines.append('OK')
         code = 0
     except Exception as error:
@@ -53,6 +57,7 @@ def main(argv):
     p = argparse.ArgumentParser(prog='FarsiOCR')
     p.add_argument('--check')
     p.add_argument('--ocr', nargs='+')
+    p.add_argument('--model', default='microscopy', choices=['microscopy', 'koochik'])
     p.add_argument('--out')
     p.add_argument('--device', default='cpu', choices=['auto', 'cpu', 'cuda'])
     p.add_argument('--mode', default='text', choices=['text', 'markdown'])
@@ -64,6 +69,8 @@ def main(argv):
     if a.check:
         return check(a.check)
     log = _writer(a.log)
+    if a.model == 'microscopy':
+        return run_micro(a, log)
     if a.download or not downloads.model_ready():
         log('checking/downloading the model')
         last = [0]
@@ -101,6 +108,34 @@ def main(argv):
             pages.append({'number': number, 'text': '\n\n'.join(texts)})
             log(f'{doc.name} page {number}: {len(blocks)} blocks, {time.monotonic() - t:.1f}s')
         docs.append({'name': doc.name, 'is_pdf': doc.is_pdf, 'mode': a.mode, 'pages': pages})
+    return write_output(a, docs, log, tick, engine.device)
+
+
+def run_micro(a, log):
+    if a.download or not downloads.micro_ready():
+        log('checking/downloading the Microscopy model')
+        downloads.download_micro(lambda done, total: done == total and log(f'download/verify {done / 1e6:.1f} MB'))
+    from .documents import Document
+    from .micro import MicroEngine
+    tick = time.monotonic()
+    engine = MicroEngine(log=log)
+    log(f'microscopy ready in {time.monotonic() - tick:.1f}s')
+    docs = []
+    for path in a.ocr or []:
+        doc = Document(path)
+        pages = []
+        for number in doc.page_numbers(a.pages):
+            t = time.monotonic()
+            result = engine.page(doc.render(number, dpi=200, max_width=None))
+            pages.append({'number': number, 'text': result['text']})
+            log(f'{doc.name} page {number}: {len(result["lines"])} lines, {time.monotonic() - t:.2f}s')
+        docs.append({'name': doc.name, 'is_pdf': doc.is_pdf, 'mode': 'text', 'pages': pages})
+    if not docs:
+        return 0
+    return write_output(a, docs, log, tick, 'cpu')
+
+
+def write_output(a, docs, log, tick, device):
     out = pathlib.Path(a.out or (exporters.base_name(docs) + '.txt'))
     if out.suffix.lower() == '.docx':
         exporters.to_docx(docs, out)
@@ -108,5 +143,5 @@ def main(argv):
         out.write_text(exporters.to_markdown(docs), encoding='utf-8')
     else:
         out.write_text(exporters.to_text(docs), encoding='utf-8')
-    log(f'done in {time.monotonic() - tick:.1f}s on {engine.device} -> {out}')
+    log(f'done in {time.monotonic() - tick:.1f}s on {device} -> {out}')
     return 0

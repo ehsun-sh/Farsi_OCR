@@ -123,11 +123,12 @@ jobs:
         run: |
           v=$(python3 -c "import re;print(re.search(r\"__version__ = '([^']+)'\", open('desktop/farsi_ocr/__init__.py').read())[1])")
           tag="desktop-v$v"
-          notes="OCR فارسی با مدل Bina 0.4 Koochik، روی کامپیوتر خودتان.
+          notes="OCR فارسی با مدل‌های بینا (Bina 0.4 Microscopy، پیش‌فرض و سریع؛ و Bina 0.4 Koochik)، روی کامپیوتر خودتان.
           Windows: فایل zip را باز کنید و FarsiOCR.exe را اجرا کنید.
           Linux: tar -xzf FarsiOCR-Linux.tar.gz و بعد ./FarsiOCR/FarsiOCR
           macOS (Apple Silicon): zip را باز کنید، FarsiOCR.app را به Applications ببرید و بار اول با راست‌کلیک و Open باز کنید.
-          بار اول مدل (حدود ۷۴۰ مگابایت) از Hugging Face دانلود می‌شود. Model: Bina 0.4 Koochik by Reza2kn (OpenMDW-1.1)."
+          بار اول مدل از Hugging Face دانلود می‌شود (Microscopy حدود ۱۵ مگابایت، Koochik حدود ۷۴۰ مگابایت).
+          Models: Bina 0.4 Microscopy by Reza2kn (CC BY-NC 4.0, non-commercial) and Bina 0.4 Koochik by Reza2kn (OpenMDW-1.1)."
           if gh release view "$tag" >/dev/null 2>&1; then
             gh release upload "$tag" out/* --clobber
           else

@@ -1,4 +1,4 @@
-"""Downloads the Bina model and (optionally) NVIDIA's CUDA libraries, with resume and hash checks."""
+"""Downloads the Bina models and (optionally) NVIDIA's CUDA libraries, with resume and hash checks."""
 import hashlib
 import os
 import pathlib
@@ -27,6 +27,23 @@ MODEL_FILES = [
     ('onnx/decoder.int4.onnx.data', 369606656, 'b6256ce14eca54e514b9a3e4abcc892e898f8a7ac61fa877e69148419623ea49'),
 ]
 MODEL_BYTES = sum(size for _, size, _ in MODEL_FILES)
+
+# Bina 0.4 Microscopy (Reza2kn, CC BY-NC 4.0): small line detector + CTC reader, the default model.
+# Its reference runtime (microscopy.py, bina_rtl.py) is downloaded with the weights and run as is.
+MICRO_REPO = 'Reza2kn/Bina-0.4-Microscopy'
+MICRO_REVISION = '78886cef0ba985b47f9807a0a059f60be94087bc'
+MICRO_URL = f'https://huggingface.co/{MICRO_REPO}/resolve/{MICRO_REVISION}/'
+MICRO_READER = 'reader.int8.onnx'
+MICRO_FILES = [
+    ('microscopy.py', 15130, '3ecf0b97d5aca62359480ba9b88c0aa4c0436fff'),
+    ('bina_rtl.py', 6097, '1c3ec99ac3ed4bcec2d13231e99849ce11bcdaa9'),
+    ('vocab.json', 20007, 'a7b47cb32bc04ac4a868582886e93f619555f723'),
+    ('README.md', 15418, '183f79a72440b32dcac752c322f1c1c181067760'),
+    ('det_main.onnx', 2858861, '19834986995b2445d4242b4ddf691568fd9c62f23ad639310f460f8f839122b4'),
+    ('det_print.onnx', 2858861, 'fe5aa44fa6092c79ee165a1f3fc741bb27e2c5f2d935cf099f0591a86a5b7ee8'),
+    ('reader.int8.onnx', 8912732, '6f63a4f371541961c46afe32a7887ff73d173458187eca2971bfd80a06c308e2'),
+]
+MICRO_BYTES = sum(size for _, size, _ in MICRO_FILES)
 
 # NVIDIA CUDA 13 + cuDNN 9 runtime DLLs for onnxruntime-gpu 1.31 (from NVIDIA's PyPI wheels).
 CUDA_WHEELS = [
@@ -59,6 +76,10 @@ def model_dir():
     return data_dir() / 'models' / f'bina-0.4-koochik-onnx-int4-{MODEL_REVISION[:8]}'
 
 
+def micro_dir():
+    return data_dir() / 'models' / f'bina-0.4-microscopy-{MICRO_REVISION[:8]}'
+
+
 def cuda_dir():
     return data_dir() / 'cuda' / CUDA_PACK_VERSION
 
@@ -86,11 +107,18 @@ def _matches(path, size, digest):
     return (_sha256(path) if len(digest) == 64 else _git_blob_sha1(path)) == digest
 
 
-def model_ready(root=None):
-    root = pathlib.Path(root or model_dir())
+def _ready(root, files):
     if (root / '.verified').is_file():
-        return all((root / p).is_file() and (root / p).stat().st_size == s for p, s, _ in MODEL_FILES)
+        return all((root / p).is_file() and (root / p).stat().st_size == s for p, s, _ in files)
     return False
+
+
+def model_ready(root=None):
+    return _ready(pathlib.Path(root or model_dir()), MODEL_FILES)
+
+
+def micro_ready(root=None):
+    return _ready(pathlib.Path(root or micro_dir()), MICRO_FILES)
 
 
 def cuda_ready(root=None):
@@ -125,24 +153,34 @@ def _fetch(url, dest, size, done_before, total, progress, cancel):
     return part
 
 
-def download_model(progress=None, cancel=None, root=None):
-    root = pathlib.Path(root or model_dir())
+def _download_files(files, url, revision, root, progress, cancel):
     root.mkdir(parents=True, exist_ok=True)
+    total = sum(size for _, size, _ in files)
     done = 0
-    for path, size, digest in MODEL_FILES:
+    for path, size, digest in files:
         dest = root / path
         dest.parent.mkdir(parents=True, exist_ok=True)
         if not _matches(dest, size, digest):
-            part = _fetch(MODEL_URL + path, dest, size, done, MODEL_BYTES, progress, cancel)
+            part = _fetch(url + path, dest, size, done, total, progress, cancel)
             if not _matches(part, size, digest):
                 part.unlink(missing_ok=True)
                 raise IOError(f'Downloaded file is damaged: {path}. Please try again.')
             os.replace(part, dest)
         done += size
         if progress:
-            progress(done, MODEL_BYTES)
-    (root / '.verified').write_text(MODEL_REVISION)
+            progress(done, total)
+    (root / '.verified').write_text(revision)
     return root
+
+
+def download_model(progress=None, cancel=None, root=None):
+    """Bina 0.4 Koochik (ONNX-INT4)."""
+    return _download_files(MODEL_FILES, MODEL_URL, MODEL_REVISION, pathlib.Path(root or model_dir()), progress, cancel)
+
+
+def download_micro(progress=None, cancel=None, root=None):
+    """Bina 0.4 Microscopy."""
+    return _download_files(MICRO_FILES, MICRO_URL, MICRO_REVISION, pathlib.Path(root or micro_dir()), progress, cancel)
 
 
 def download_cuda(progress=None, cancel=None, root=None):

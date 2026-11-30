@@ -44,9 +44,9 @@ def _to_rgb(image):
     return image.convert('RGB')
 
 
-def image_to_rgb(image):
+def image_to_rgb(image, max_width=MAX_IMAGE_WIDTH):
     image = _to_rgb(image)
-    if image.width > MAX_IMAGE_WIDTH:
+    if max_width and image.width > max_width:
         h = round(image.height * MAX_IMAGE_WIDTH / image.width)
         image = image.resize((MAX_IMAGE_WIDTH, h), Image.Resampling.LANCZOS)
     return np.asarray(image, dtype=np.uint8).copy()
@@ -71,13 +71,14 @@ class Document:
     def page_numbers(self, spec=''):
         return parse_pages(spec, self.page_count) if self.is_pdf or self.page_count > 1 else [1]
 
-    def render(self, number, pdf_width=1240):
+    def render(self, number, pdf_width=1240, dpi=None, max_width=MAX_IMAGE_WIDTH):
+        """PDF pages at pdf_width pixels (or at dpi); images down to max_width (None: full size)."""
         if self.is_pdf:
             import pypdfium2 as pdfium
             pdf = pdfium.PdfDocument(str(self.path))
             try:
                 page = pdf[number - 1]
-                scale = pdf_width / page.get_width()
+                scale = dpi / 72 if dpi else pdf_width / page.get_width()
                 image = page.render(scale=scale, fill_color=(255, 255, 255, 255)).to_pil()
                 page.close()
             finally:
@@ -86,4 +87,4 @@ class Document:
         with Image.open(self.path) as im:
             if self.page_count > 1:
                 im.seek(number - 1)
-            return image_to_rgb(im)
+            return image_to_rgb(im, max_width)

@@ -1,8 +1,15 @@
 Farsi OCR desktop — third-party notices
 =======================================
 
-Model
------
+Models
+------
+Bina 0.4 Microscopy by Reza2kn (https://huggingface.co/Reza2kn/Bina-0.4-Microscopy),
+the default model. Licensed under Creative Commons Attribution-NonCommercial 4.0
+International (CC BY-NC 4.0, https://creativecommons.org/licenses/by-nc/4.0/):
+non-commercial use only. Its weights and reference runtime (microscopy.py,
+bina_rtl.py) are downloaded unmodified from Hugging Face on first use, at a pinned
+revision checked by hash; they are not part of this program's download.
+
 Bina 0.4 Koochik by Reza2kn (https://huggingface.co/Reza2kn/Bina-0.4-Koochik),
 ONNX-INT4 derivative (https://huggingface.co/Reza2kn/Bina-0.4-Koochik-ONNX-INT4).
 Based on NVIDIA Nemotron-3.5-Parse.
@@ -18,7 +25,7 @@ onnx_gpu_worker.py, portable_route.py), also OpenMDW-1.1.
 
 Libraries
 ---------
-ONNX Runtime (MIT, Microsoft), NumPy (BSD-3-Clause), Hugging Face tokenizers
+ONNX Runtime (MIT, Microsoft), NumPy (BSD-3-Clause), OpenCV (Apache-2.0), RapidFuzz (MIT), Hugging Face tokenizers
 (Apache-2.0), Pillow (MIT-CMU), pypdfium2 (Apache-2.0 / BSD-3-Clause) with PDFium
 (BSD-3-Clause / Apache-2.0), python-docx (MIT), Qt for Python / PySide6 (LGPL-3.0),
 Vazirmatn font by Saber Rastikerdar (SIL Open Font License 1.1, see

@@ -35,16 +35,16 @@ npm run dev          # build + سرور محلی روی http://127.0.0.1:8788
 
 ## برنامهٔ کامپیوتر (Windows، macOS، Linux)
 
-اگر نسخهٔ وب برایتان کند است، نسخهٔ ویندوز همین مدل را مستقیم با **ONNX Runtime** روی CPU (و به‌صورت آزمایشی روی کارت گرافیک NVIDIA با CUDA) اجرا می‌کند. روی یک لپ‌تاپ با RTX 5070، سه خط متن با CPU در حدود ۷ ثانیه خوانده شد.
+برنامهٔ کامپیوتر هر دو مدل را مستقیم با **ONNX Runtime** اجرا می‌کند. مدل پیش‌فرض **Bina 0.4 Microscopy** است (حدود ۱۵ مگابایت، روی CPU، هر صفحه معمولاً یکی دو ثانیه؛ مجوز CC BY-NC 4.0، فقط غیرتجاری). مدل **Bina 0.4 Koochik** هم از منوی «مدل» قابل انتخاب است (روی CPU و به‌صورت آزمایشی روی کارت گرافیک NVIDIA با CUDA؛ روی یک لپ‌تاپ با RTX 5070، سه خط متن با CPU در حدود ۷ ثانیه خوانده شد).
 
 - دانلود از [Releases](https://github.com/ehsun-sh/Farsi_OCR/releases/latest)؛ نصب لازم ندارد:
   - Windows 10/11: `FarsiOCR-Windows.zip` را باز کنید و `FarsiOCR.exe` را اجرا کنید.
   - macOS 14+ (Apple Silicon): `FarsiOCR-macOS.zip` را باز کنید و `FarsiOCR.app` را بار اول با راست‌کلیک ← Open باز کنید (برنامه امضای اپل ندارد).
   - Linux x86-64: `tar -xzf FarsiOCR-Linux.tar.gz && ./FarsiOCR/FarsiOCR`
-- بار اول، مدل [Bina-0.4-Koochik-ONNX-INT4](https://huggingface.co/Reza2kn/Bina-0.4-Koochik-ONNX-INT4) (حدود ۷۴۰ مگابایت، نسخهٔ ثابت و با بررسی هش) از Hugging Face در `%LOCALAPPDATA%\FarsiOCR` (ویندوز)، `~/Library/Application Support/FarsiOCR` (مک) یا `~/.local/share/FarsiOCR` (لینوکس) دانلود می‌شود.
+- بار اول، مدل انتخاب‌شده دانلود می‌شود: [Bina-0.4-Microscopy](https://huggingface.co/Reza2kn/Bina-0.4-Microscopy) (وزن‌ها و کد اجرای خود مدل، `microscopy.py`، بدون تغییر) یا [Bina-0.4-Koochik-ONNX-INT4](https://huggingface.co/Reza2kn/Bina-0.4-Koochik-ONNX-INT4) (حدود ۷۴۰ مگابایت)، هر دو با نسخهٔ ثابت و بررسی هش، از Hugging Face در `%LOCALAPPDATA%\FarsiOCR` (ویندوز)، `~/Library/Application Support/FarsiOCR` (مک) یا `~/.local/share/FarsiOCR` (لینوکس) دانلود می‌شود.
 - (فقط ویندوز) اجرا روی کارت NVIDIA فعلاً آزمایشی است و در تست ما از CPU کندتر بود. دکمهٔ «دانلود CUDA» کتابخانه‌های CUDA 13 و cuDNN 9 (حدود ۱٫۱ گیگابایت) را یک بار از بسته‌های رسمی NVIDIA در PyPI می‌گیرد. درایور NVIDIA باید به‌روز باشد (سری ۵۸۰ یا جدیدتر). اگر کارت گرافیک راه نیفتد، برنامه خودکار با CPU کار می‌کند.
 - ورودی: عکس (PNG، JPG، WebP، TIFF…) و PDF. خروجی: Word، TXT و Markdown؛ مثل نسخهٔ وب.
-- حالت خط فرمان هم دارد: `FarsiOCR.exe --ocr scan.pdf --out scan.docx --device cpu --log run.log`
+- حالت خط فرمان هم دارد: `FarsiOCR.exe --ocr scan.pdf --out scan.docx --log run.log` (با `--model koochik --device cpu` برای مدل بزرگ)
 
 کد در پوشهٔ `desktop/` است (Python + PySide6). پیش‌پردازش تصویر (`preprocess.py`) پورت دقیق `preprocess.js` مدل است و خروجی‌اش با نسخهٔ وب بیت‌به‌بیت یکی است. هر سه نسخه را GitHub Actions (`.github/workflows/desktop.yml`) با PyInstaller می‌سازد و در Releases می‌گذارد. اجرای از روی کد:
 
