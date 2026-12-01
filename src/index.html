@@ -145,32 +145,62 @@
     </section>
   </main>
 
-  <footer class="wrap foot">
-    <p>
-      مدل پیش‌فرض <a href="https://huggingface.co/Reza2kn/Bina-0.4-Microscopy" target="_blank" rel="noopener">Bina 0.4 Microscopy</a>
-      (ساختهٔ <a href="https://huggingface.co/Reza2kn" target="_blank" rel="noopener">Reza2kn</a>) و نسخهٔ مرورگری آن
-      <a href="https://huggingface.co/Reza2kn/Bina-0.4-Microscopy-ONNX" target="_blank" rel="noopener">Bina-0.4-Microscopy-ONNX</a>
-      است که بدون تغییر و تحت مجوز <a href="https://creativecommons.org/licenses/by-nc/4.0/" target="_blank" rel="noopener">CC BY-NC 4.0</a> (فقط استفادهٔ غیرتجاری) استفاده می‌شود
-      (<a href="microscopy/NOTICE.txt" target="_blank">اطلاعات مجوز</a>).
-    </p>
-    <p>
-      مدل دوم <a href="https://huggingface.co/Reza2kn/Bina-0.4-Koochik" target="_blank" rel="noopener">Bina 0.4 Koochik</a>
-      (ساختهٔ <a href="https://huggingface.co/Reza2kn" target="_blank" rel="noopener">Reza2kn</a>، بر پایهٔ NVIDIA Nemotron-3.5-Parse)
-      و نسخهٔ مرورگری آن <a href="https://huggingface.co/Reza2kn/Bina-0.4-Koochik-ONNX-WebGPU-INT4" target="_blank" rel="noopener">Bina-0.4-Koochik-ONNX-WebGPU-INT4</a>
-      استفاده می‌کند. مدل و کد اجرای آن تحت مجوز <a href="bina/LICENSE" target="_blank">OpenMDW-1.1</a> منتشر شده‌اند.
-    </p>
-    <p class="small muted">
-      Model: Bina 0.4 Microscopy by Reza2kn, licensed under CC BY-NC 4.0 (non-commercial use only).
-      Model: Bina 0.4 Koochik by Reza2kn — Copyright (c) 2026 NVIDIA CORPORATION &amp; AFFILIATES, licensed under OpenMDW-1.1.
-      Third-party notices: <a href="bina/custom-runtime/ONNXRUNTIME-LICENSE" target="_blank" dir="ltr">ONNX Runtime</a> ·
-      <a href="vendor/ort/LICENSE" target="_blank" dir="ltr">ONNX Runtime Web</a> ·
-      <a href="bina/licenses/@huggingface-tokenizers-LICENSE" target="_blank" dir="ltr">tokenizers</a> ·
-      <a href="bina/licenses/fast-png-LICENSE" target="_blank" dir="ltr">fast-png</a> ·
-      <a href="vendor/pdfjs/LICENSE" target="_blank" dir="ltr">pdf.js</a> ·
-      <a href="vendor/docx/LICENSE" target="_blank" dir="ltr">docx</a>.
-      خروجی‌ها ممکن است خطا داشته باشند؛ متن را پیش از استفاده بازبینی کنید.
-    </p>
-    <p class="version">Farsi OCR v__APP_VERSION__ · build __APP_COMMIT__ · __APP_BUILD_DATE__</p>
+  <footer class="site-footer">
+    <div class="wrap foot-grid">
+      <section class="foot-col foot-brand">
+        <div class="foot-logo"><img src="logo.png" alt="" width="32" height="32"><b>Farsi OCR</b></div>
+        <p>تبدیل عکس و PDF فارسی به متن، Word و Markdown با مدل‌های بینا.</p>
+        <p class="muted">همه‌چیز روی مرورگر یا کامپیوتر خودتان اجرا می‌شود و هیچ فایلی به سرور فرستاده نمی‌شود.</p>
+      </section>
+
+      <section class="foot-col">
+        <h3>مدل‌ها</h3>
+        <ul class="foot-list">
+          <li>
+            <a href="https://huggingface.co/Reza2kn/Bina-0.4-Microscopy" target="_blank" rel="noopener" dir="ltr">Bina 0.4 Microscopy</a>
+            <span class="tag">پیش‌فرض</span>
+            <span class="meta">مجوز <a href="https://creativecommons.org/licenses/by-nc/4.0/" target="_blank" rel="noopener" dir="ltr">CC BY-NC 4.0</a>، فقط غیرتجاری ·
+              <a href="https://huggingface.co/Reza2kn/Bina-0.4-Microscopy-ONNX" target="_blank" rel="noopener">نسخهٔ مرورگری</a> ·
+              <a href="microscopy/NOTICE.txt" target="_blank">اطلاعات مجوز</a></span>
+          </li>
+          <li>
+            <a href="https://huggingface.co/Reza2kn/Bina-0.4-Koochik" target="_blank" rel="noopener" dir="ltr">Bina 0.4 Koochik</a>
+            <span class="meta">بر پایهٔ NVIDIA Nemotron-3.5-Parse · مجوز <a href="bina/LICENSE" target="_blank" dir="ltr">OpenMDW-1.1</a> ·
+              <a href="https://huggingface.co/Reza2kn/Bina-0.4-Koochik-ONNX-WebGPU-INT4" target="_blank" rel="noopener">نسخهٔ مرورگری</a></span>
+          </li>
+        </ul>
+        <p class="meta">هر دو مدل ساختهٔ <a href="https://huggingface.co/Reza2kn" target="_blank" rel="noopener" dir="ltr">Reza2kn</a> هستند و بدون تغییر استفاده می‌شوند.</p>
+      </section>
+
+      <section class="foot-col">
+        <h3>کتابخانه‌ها</h3>
+        <ul class="foot-list compact" dir="ltr">
+          <li><a href="vendor/ort/LICENSE" target="_blank">ONNX Runtime Web</a></li>
+          <li><a href="bina/custom-runtime/ONNXRUNTIME-LICENSE" target="_blank">ONNX Runtime (Koochik)</a></li>
+          <li><a href="bina/licenses/@huggingface-tokenizers-LICENSE" target="_blank">tokenizers</a></li>
+          <li><a href="bina/licenses/fast-png-LICENSE" target="_blank">fast-png</a></li>
+          <li><a href="vendor/pdfjs/LICENSE" target="_blank">pdf.js</a></li>
+          <li><a href="vendor/docx/LICENSE" target="_blank">docx</a></li>
+        </ul>
+      </section>
+
+      <section class="foot-col">
+        <h3>پیوندها</h3>
+        <ul class="foot-list compact">
+          <li><a href="#download">دانلود برنامهٔ کامپیوتر</a></li>
+          <li><a href="https://github.com/ehsun-sh/Farsi_OCR" target="_blank" rel="noopener">کد برنامه در GitHub</a></li>
+          <li><a href="https://github.com/ehsun-sh/Farsi_OCR/releases" target="_blank" rel="noopener">همهٔ نسخه‌ها</a></li>
+          <li><a href="https://github.com/ehsun-sh/Farsi_OCR/issues" target="_blank" rel="noopener">گزارش مشکل</a></li>
+        </ul>
+      </section>
+    </div>
+
+    <div class="wrap foot-bottom">
+      <p>خروجی‌ها ممکن است خطا داشته باشند؛ متن را پیش از استفاده بازبینی کنید.</p>
+      <p class="version" dir="ltr">Farsi OCR v__APP_VERSION__ · build __APP_COMMIT__ · __APP_BUILD_DATE__</p>
+      <p class="legal" dir="ltr">Bina 0.4 Microscopy by Reza2kn, licensed under CC BY-NC 4.0 (non-commercial use only).
+        Bina 0.4 Koochik by Reza2kn, Copyright (c) 2026 NVIDIA CORPORATION &amp; AFFILIATES, licensed under OpenMDW-1.1.</p>
+    </div>
   </footer>
 </body>
 </html>

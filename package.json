@@ -1,6 +1,6 @@
 {
   "name": "farsi-ocr",
-  "version": "0.7.0",
+  "version": "0.7.1",
   "private": true,
   "description": "OCR فارسی تحت وب با مدل‌های Bina 0.4 (Microscopy و Koochik)، کاملاً روی مرورگر",
   "type": "module",
