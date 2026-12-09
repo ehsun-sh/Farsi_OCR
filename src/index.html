@@ -5,6 +5,22 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>OCR فارسی با مدل بینا</title>
   <meta name="description" content="تبدیل عکس و PDF فارسی به متن، Word و Markdown با مدل‌های Bina 0.4 (Microscopy و Koochik) و Ketab OCR؛ همه‌چیز روی مرورگر خودتان اجرا می‌شود.">
+  <meta name="theme-color" content="#ffffff">
+  <link rel="manifest" href="manifest.webmanifest">
+  <meta property="og:type" content="website">
+  <meta property="og:site_name" content="Farsi OCR">
+  <meta property="og:locale" content="fa_IR">
+  <meta property="og:title" content="OCR فارسی — تبدیل عکس و PDF فارسی به متن">
+  <meta property="og:description" content="تبدیل عکس و PDF فارسی به TXT، Word و Markdown، کاملاً خصوصی روی دستگاه خودتان؛ هیچ فایلی به سرور فرستاده نمی‌شود.">
+  <meta property="og:url" content="https://farsiocr.pages.dev/">
+  <meta property="og:image" content="https://farsiocr.pages.dev/og-image.png">
+  <meta property="og:image:width" content="1200">
+  <meta property="og:image:height" content="630">
+  <meta name="twitter:card" content="summary_large_image">
+  <meta name="twitter:title" content="OCR فارسی — تبدیل عکس و PDF فارسی به متن">
+  <meta name="twitter:description" content="تبدیل عکس و PDF فارسی به TXT، Word و Markdown، کاملاً خصوصی روی دستگاه خودتان؛ هیچ فایلی به سرور فرستاده نمی‌شود.">
+  <meta name="twitter:image" content="https://farsiocr.pages.dev/og-image.png">
+  <script>try{var t=localStorage.getItem('farsi-ocr:theme');if(t==='light'||t==='dark')document.documentElement.dataset.theme=t}catch(e){}</script>
   <link rel="icon" href="favicon.png" type="image/png">
   <link rel="apple-touch-icon" href="apple-touch-icon.png">
   <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -13,6 +29,7 @@
   <link rel="stylesheet" href="style.css">
   <script src="vendor/docx/docx.iife.js" defer></script>
   <script type="module" src="app.js"></script>
+  <script type="module" src="theme.js"></script>
 </head>
 <body>
   <header class="site-header">
@@ -23,11 +40,13 @@
         <span class="chip version-chip" dir="ltr" title="__APP_BUILD_TITLE__">v__APP_VERSION__</span>
       </a>
       <nav class="nav">
-        <a class="btn primary" href="#download"><span aria-hidden="true">⬇</span> <span>دانلود<span class="wide"> برنامه</span></span><span class="os-hint" dir="ltr">Windows · Linux · Mac</span></a>
+        <a class="btn" href="benchmark.html" title="مقایسهٔ دقت و سرعت مدل‌ها"><span aria-hidden="true">📊</span><span class="nav-text"> بنچمارک</span></a>
+        <a class="btn primary dl-btn" href="#download"><span aria-hidden="true">⬇</span> <span>دانلود<span class="wide"> برنامه</span></span><span class="os-hint" dir="ltr">Windows · Linux · Mac</span></a>
         <a class="btn" href="https://github.com/ehsun-sh/Farsi_OCR" target="_blank" rel="noopener" aria-label="GitHub">
           <svg class="gh" viewBox="0 0 16 16" aria-hidden="true"><path fill="currentColor" d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27.68 0 1.36.09 2 .27 1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.013 8.013 0 0016 8c0-4.42-3.58-8-8-8z"/></svg>
-          <span>GitHub</span>
+          <span class="nav-text">GitHub</span>
         </a>
+        <button id="theme-btn" class="btn theme-btn" type="button" aria-label="تم"><span class="theme-icon" aria-hidden="true">◐</span></button>
       </nav>
     </div>
   </header>
@@ -35,10 +54,7 @@
   <section class="top">
     <div class="wrap">
       <h1>OCR فارسی</h1>
-      <p class="lead">عکس یا PDF فارسی را بدهید و متن را به‌صورت <b>TXT</b>، <b>Word</b> یا <b>Markdown</b> بگیرید.
-        تشخیص متن با مدل‌های بینا انجام می‌شود: <a href="https://huggingface.co/Reza2kn/Bina-0.4-Microscopy" target="_blank" rel="noopener" dir="ltr" class="nw">Bina 0.4 Microscopy</a> (سریع و سبک، پیش‌فرض)
-        و <a href="https://huggingface.co/Reza2kn/Bina-0.4-Koochik" target="_blank" rel="noopener" dir="ltr" class="nw">Bina 0.4 Koochik</a> (مدل بزرگ)؛
-        مدل <a href="https://github.com/iw4p/ketab-ocr" target="_blank" rel="noopener" dir="ltr" class="nw">Ketab OCR</a> (ساختهٔ iw4p، مخصوص کتاب‌های چاپی) هم قابل انتخاب است.</p>
+      <p class="lead">عکس و PDF فارسی را به <b>TXT</b>، <b>Word</b> و <b>Markdown</b> تبدیل کنید؛ ۱۰۰٪ خصوصی، روی دستگاه خودتان.</p>
       <p class="privacy">🔒 همه‌چیز روی همین مرورگر و کامپیوتر خودتان اجرا می‌شود؛ هیچ فایلی به سرور فرستاده نمی‌شود.</p>
     </div>
   </section>
@@ -78,6 +94,11 @@
         <span><b>فایل را اینجا رها کنید</b> یا کلیک کنید</span>
         <span class="muted small">PNG، JPG، WebP و PDF؛ چند فایل هم با هم می‌شود. می‌توانید تصویر را Paste هم بکنید.</span>
       </label>
+      <div class="camera-row" id="camera-row" hidden>
+        <label class="btn"><span aria-hidden="true">📷</span> عکس گرفتن با دوربین
+          <input id="camera-input" type="file" accept="image/*" capture="environment" hidden>
+        </label>
+      </div>
       <ul id="file-list" class="file-list"></ul>
 
       <details class="options">
@@ -135,12 +156,12 @@
         مستقیم روی CPU خود کامپیوتر اجرا می‌کند و خیلی سریع‌تر است (روی یک لپ‌تاپ معمولی، سه خط متن در حدود ۷ ثانیه).
         نصب لازم ندارد و مثل همین صفحه عکس و PDF می‌گیرد و Word، TXT و Markdown می‌دهد.</p>
       <div class="os-grid">
-        <a class="os-btn" href="https://github.com/ehsun-sh/Farsi_OCR/releases/latest/download/FarsiOCR-Windows.zip">
-          <b dir="ltr">Windows</b><span>ویندوز ۱۰ و ۱۱ (۶۴ بیتی)</span></a>
-        <a class="os-btn" href="https://github.com/ehsun-sh/Farsi_OCR/releases/latest/download/FarsiOCR-macOS.zip">
-          <b dir="ltr">macOS</b><span>مک‌های <bdi class="nw">Apple Silicon</bdi> (<bdi>M1</bdi> به بعد)، <bdi class="nw" dir="ltr">macOS 14+</bdi></span></a>
-        <a class="os-btn" href="https://github.com/ehsun-sh/Farsi_OCR/releases/latest/download/FarsiOCR-Linux.tar.gz">
-          <b dir="ltr">Linux</b><span><bdi class="nw" dir="ltr">x86-64</bdi>، مثل <bdi class="nw" dir="ltr">Ubuntu 22.04</bdi> به بعد</span></a>
+        <a class="os-btn" data-os="windows" href="https://github.com/ehsun-sh/Farsi_OCR/releases/latest/download/FarsiOCR-Windows.zip">
+          <span class="dl-icon" aria-hidden="true">⬇</span><b dir="ltr">Windows</b><span>ویندوز ۱۰ و ۱۱ (۶۴ بیتی)</span></a>
+        <a class="os-btn" data-os="mac" href="https://github.com/ehsun-sh/Farsi_OCR/releases/latest/download/FarsiOCR-macOS.zip">
+          <span class="dl-icon" aria-hidden="true">⬇</span><b dir="ltr">macOS</b><span>مک‌های <bdi class="nw">Apple Silicon</bdi> (<bdi>M1</bdi> به بعد)، <bdi class="nw" dir="ltr">macOS 14+</bdi></span></a>
+        <a class="os-btn" data-os="linux" href="https://github.com/ehsun-sh/Farsi_OCR/releases/latest/download/FarsiOCR-Linux.tar.gz">
+          <span class="dl-icon" aria-hidden="true">⬇</span><b dir="ltr">Linux</b><span><bdi class="nw" dir="ltr">x86-64</bdi>، مثل <bdi class="nw" dir="ltr">Ubuntu 22.04</bdi> به بعد</span></a>
       </div>
       <ul class="small muted how">
         <li><b>ویندوز:</b> zip را باز کنید و <span dir="ltr">FarsiOCR.exe</span> را اجرا کنید. اگر پیغام «Windows protected your PC» آمد، More info و بعد Run anyway را بزنید.</li>

@@ -260,7 +260,9 @@ function addFiles(list) {
   const rejected = [];
   for (const file of list) {
     if (isPdfFile(file) || isImageFile(file)) {
-      state.files.push({id: nextFileId++, file, isPdf: isPdfFile(file), pageCount: null, status: ''});
+      const isPdf = isPdfFile(file);
+      // images get a thumbnail and a 90° rotate button; rotation is applied before OCR
+      state.files.push({id: nextFileId++, file, isPdf, pageCount: null, status: '', rotation: 0, thumb: isPdf ? null : URL.createObjectURL(file)});
     } else rejected.push(file.name);
   }
   if (rejected.length) $('run-status').textContent = 'این فایل‌ها پشتیبانی نمی‌شوند: ' + rejected.join('، ');
@@ -291,12 +293,27 @@ function renderFiles() {
     meta.textContent = f.status ? `${kind} · ${f.status}` : kind;
     const remove = Object.assign(document.createElement('button'), {className: 'remove', textContent: '✕', title: 'حذف', disabled: state.running});
     remove.setAttribute('aria-label', 'حذف ' + f.file.name);
-    remove.onclick = () => { state.files = state.files.filter((x) => x !== f); renderFiles(); };
-    li.append(name, meta, remove);
+    remove.onclick = () => { dropFiles([f]); renderFiles(); };
+    if (f.thumb) {
+      const thumb = Object.assign(document.createElement('span'), {className: 'thumb'});
+      const img = Object.assign(document.createElement('img'), {src: f.thumb, alt: ''});
+      img.style.transform = `rotate(${f.rotation}deg)`;
+      thumb.append(img);
+      const rotate = Object.assign(document.createElement('button'),
+        {className: 'rotate', textContent: '↻', title: 'چرخش ۹۰ درجه در جهت عقربه‌های ساعت', disabled: state.running});
+      rotate.setAttribute('aria-label', `چرخش ${f.file.name} (الان ${fa(f.rotation)} درجه)`);
+      rotate.onclick = () => { f.rotation = (f.rotation + 90) % 360; renderFiles(); };
+      li.append(thumb, name, meta, rotate, remove);
+    } else li.append(name, meta, remove);
     return li;
   }));
   $('clear-files').hidden = !state.files.length;
   updateButtons();
+}
+
+function dropFiles(list) {
+  for (const f of list) if (f.thumb) URL.revokeObjectURL(f.thumb);
+  state.files = state.files.filter((x) => !list.includes(x));
 }
 
 function updateButtons() {
@@ -322,6 +339,7 @@ function updateButtons() {
   $('pdf-width').disabled = !caps.pdfWidth;
   $('clear-all-cache').disabled = locked;
   $('file-input').disabled = state.running;
+  $('camera-input').disabled = state.running;
 }
 
 // ---------------------------------------------------------------------------
@@ -365,20 +383,23 @@ function whiteCanvas(width, height) {
   return {canvas, ctx};
 }
 
-async function imageToCanvas(file, maxWidth = Infinity) {
+// rotation: 0, 90, 180 or 270 degrees clockwise (the ↻ button in the file list).
+async function imageToCanvas(file, maxWidth = Infinity, rotation = 0) {
   const bitmap = await createImageBitmap(file, {imageOrientation: 'from-image'});
-  let {width, height} = bitmap;
-  const scale = Math.min(1, maxWidth / width, Math.sqrt(MAX_IMAGE_PIXELS / (width * height)));
-  width = Math.max(1, Math.round(width * scale));
-  height = Math.max(1, Math.round(height * scale));
-  const {canvas, ctx} = whiteCanvas(width, height);
+  const turned = rotation % 180 !== 0;
+  const srcW = bitmap.width, srcH = bitmap.height;
+  const outW0 = turned ? srcH : srcW;
+  const scale = Math.min(1, maxWidth / outW0, Math.sqrt(MAX_IMAGE_PIXELS / (srcW * srcH)));
+  const width = Math.max(1, Math.round(srcW * scale)), height = Math.max(1, Math.round(srcH * scale));
+  const {canvas, ctx} = turned ? whiteCanvas(height, width) : whiteCanvas(width, height);
   ctx.imageSmoothingQuality = 'high';
-  ctx.drawImage(bitmap, 0, 0, width, height);
+  ctx.translate(canvas.width / 2, canvas.height / 2);
+  ctx.rotate(rotation * Math.PI / 180);
+  ctx.drawImage(bitmap, -width / 2, -height / 2, width, height);
   bitmap.close();
   return canvas;
 }
 
-const imageToPng = async (file) => canvasToPng(await imageToCanvas(file, MAX_IMAGE_WIDTH));
 
 // targetWidth in pixels, or {dpi} (Microscopy and Ketab read PDFs at 200 dpi).
 async function pdfPageToCanvas(pdf, number, targetWidth) {
@@ -566,8 +587,8 @@ async function run() {
         setBar(bar, progress.fraction);
 
         if (isPageModel(model)) {
-          const canvas = job.pdf ? await pdfPageToCanvas(job.pdf, number, {dpi: 200}) : await imageToCanvas(job.entry.file);
-          view.showImage(job.pdf ? await previewUrl(canvas) : URL.createObjectURL(job.entry.file));
+          const canvas = job.pdf ? await pdfPageToCanvas(job.pdf, number, {dpi: 200}) : await imageToCanvas(job.entry.file, Infinity, job.entry.rotation);
+          view.showImage(job.pdf || job.entry.rotation ? await previewUrl(canvas) : URL.createObjectURL(job.entry.file));
           progress.addPage([{patches: 1}]);
           progress.currentPatches = 1;
           progress.current = 0.1;
@@ -596,8 +617,10 @@ async function run() {
           png = await canvasToPng(canvas);
           canvas.width = canvas.height = 0;
         } else {
-          view.showImage(URL.createObjectURL(job.entry.file));
-          png = await imageToPng(job.entry.file);
+          const canvas = await imageToCanvas(job.entry.file, MAX_IMAGE_WIDTH, job.entry.rotation);
+          view.showImage(job.entry.rotation ? await previewUrl(canvas) : URL.createObjectURL(job.entry.file));
+          png = await canvasToPng(canvas);
+          canvas.width = canvas.height = 0;
         }
         const {regions} = await state.layout.partition(png);
         progress.addPage(regions);
@@ -809,6 +832,11 @@ async function exportAs(kind, only = null) {
 async function init() {
   const drop = $('drop'), input = $('file-input');
   input.onchange = () => { addFiles(input.files); input.value = ''; };
+  // phones and tablets: a direct «take a photo» button next to picking a file
+  const camera = $('camera-input');
+  camera.onchange = () => { addFiles(camera.files); camera.value = ''; };
+  $('camera-row').hidden = !matchMedia('(pointer: coarse)').matches;
+  suggestDesktopDownload();
   drop.addEventListener('keydown', (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); input.click(); } });
   for (const t of ['dragenter', 'dragover']) drop.addEventListener(t, (e) => { e.preventDefault(); drop.classList.add('over'); });
   for (const t of ['dragleave', 'drop']) drop.addEventListener(t, () => drop.classList.remove('over'));
@@ -826,7 +854,7 @@ async function init() {
   $('clear-results').onclick = () => { if (!state.running) clearResults(); };
   $('clear-files').onclick = () => {
     if (state.running) return;
-    state.files = [];
+    dropFiles([...state.files]);
     $('run-status').textContent = '';
     $('run-status').classList.remove('error');
     renderFiles();
@@ -879,6 +907,19 @@ async function init() {
   state.gpuBanner = !$('gpu-banner').hidden;
   if (navigator.storage?.persist) navigator.storage.persist().catch(() => {});
   applyModelChoice();
+}
+
+// On a desktop computer, highlight the desktop-app download for its OS.
+function suggestDesktopDownload() {
+  const ua = navigator.userAgent, platform = navigator.userAgentData?.platform || navigator.platform || '';
+  if (/Android|iPhone|iPad|Mobile/i.test(ua) || navigator.userAgentData?.mobile) return;
+  const os = /Win/i.test(platform) || /Windows/.test(ua) ? 'windows'
+    : /Mac/i.test(platform) && !(navigator.maxTouchPoints > 1) ? 'mac'
+    : /Linux/i.test(platform) || /Linux|X11/.test(ua) ? 'linux' : null;
+  const card = os && document.querySelector(`.os-btn[data-os="${os}"]`);
+  if (!card) return;
+  card.classList.add('suggested');
+  card.append(Object.assign(document.createElement('span'), {className: 'os-tag', textContent: 'پیشنهادی برای سیستم شما'}));
 }
 
 // Closes a model's worker and removes its files from Cache Storage.

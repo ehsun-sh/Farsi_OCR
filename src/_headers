@@ -13,3 +13,6 @@
 
 /ketab/*
   Cache-Control: public, max-age=604800
+
+/manifest.webmanifest
+  Content-Type: application/manifest+json

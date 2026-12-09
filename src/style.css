@@ -17,8 +17,10 @@
   --d-sub-bg: #fef3c7; --d-sub-fg: #92400e;
   color-scheme: light;
 }
+:root[data-theme=light] { color-scheme: light; }
+/* dark: follows the system unless the theme switch (theme.js) chose light or dark */
 @media (prefers-color-scheme: dark) {
-  :root {
+  :root:not([data-theme=light]) {
     --bg: #18181b;
     --surface: #232327;
     --text: #ececee;
@@ -37,6 +39,25 @@
     --d-sub-bg: #422f0b; --d-sub-fg: #fde68a;
     color-scheme: dark;
   }
+}
+:root[data-theme=dark] {
+  --bg: #18181b;
+  --surface: #232327;
+  --text: #ececee;
+  --muted: #a1a1aa;
+  --line: #3a3a40;
+  --accent: #fb923c;
+  --accent-ink: #1c0d03;
+  --accent-soft: #3a2314;
+  --warn-bg: #2f2612;
+  --warn-line: #6d5420;
+  --err-bg: #331a1a;
+  --err-line: #7a3535;
+  --ok: #4ade80;
+  --d-del-bg: #4c1d24; --d-del-fg: #fecdd3;
+  --d-ins-bg: #14391f; --d-ins-fg: #bbf7d0;
+  --d-sub-bg: #422f0b; --d-sub-fg: #fde68a;
+  color-scheme: dark;
 }
 
 * { box-sizing: border-box; }
@@ -74,6 +95,23 @@ html { scroll-padding-top: 76px; }
 .os-btn b { font-size: 1.05rem; text-align: right; }
 .os-btn span { color: var(--muted); font-size: .85rem; }
 .os-btn:hover { border-color: var(--accent); background: var(--accent-soft); }
+.os-btn { position: relative; padding-inline-end: 44px; box-shadow: 0 1px 0 var(--line); transition: border-color .15s, background .15s; }
+.os-btn .dl-icon {
+  position: absolute; inset-inline-end: 12px; top: 50%; transform: translateY(-50%);
+  width: 28px; height: 28px; border-radius: 50%; display: grid; place-items: center;
+  background: var(--accent-soft); color: var(--accent); font-size: .95rem;
+}
+.os-btn.suggested { border-color: var(--accent); background: var(--accent-soft); }
+.os-btn .os-tag { color: var(--accent); font-size: .75rem; font-weight: 500; }
+.theme-btn { min-width: 40px; justify-content: center; }
+.theme-icon { font-size: 1.15rem; line-height: 1; }
+.nav .btn.current { border-color: var(--accent); color: var(--accent); }
+/* camera and thumbnails in the file list */
+.camera-row { display: flex; justify-content: center; margin-top: 8px; }
+.file-list .thumb { width: 40px; height: 40px; flex: none; border-radius: 6px; border: 1px solid var(--line); background: #fff; overflow: hidden; display: grid; place-items: center; }
+.file-list .thumb img { max-width: 100%; max-height: 100%; transition: transform .2s; }
+.file-list .rotate { border: 1px solid var(--line); background: var(--surface); color: var(--text); border-radius: 8px; cursor: pointer; font-size: 1rem; padding: 0 8px; line-height: 1.8; }
+.file-list .rotate:disabled { visibility: hidden; }
 .how { margin: 12px 0 0; padding-inline-start: 20px; }
 .how li { margin: 4px 0; }
 .how code { font-size: .85rem; overflow-wrap: anywhere; }
@@ -274,6 +312,10 @@ a.btn { display: inline-block; text-decoration: none; }
   .doc-head { flex-wrap: wrap; }
   .doc-head h3 { flex-basis: 100%; }
   .os-hint, .version-chip { display: none; }
+  /* on phones the desktop-app download is not the page's main action */
+  .nav .btn.dl-btn { background: var(--surface); color: var(--text); border-color: var(--line); font-weight: 400; }
+  .nav .btn { padding: 6px 9px; }
+  .nav .nav-text { display: none; }
   .brand-name { font-size: 1.05rem; }
 }
 @media (max-width: 400px) {
