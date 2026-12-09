@@ -22,6 +22,7 @@ const state = {
   stopping: false,
   gpuOk: false,
   gpuBanner: false,    // the WebGPU check found a problem worth showing (Koochik only)
+  cached: {},          // model -> true when its files are already in Cache Storage
 };
 
 // Which model runs: 'microscopy' (default, small, CPU), 'ketab' (Ketab OCR, small, CPU)
@@ -49,6 +50,12 @@ const MODEL_NOTES = {
 const modelLoaded = () => isPageModel(currentModel()) ? !!state.pageClients[currentModel()] : !!state.client;
 const modelBusy = () => !!(state.loading || Object.values(state.pageLoading).some(Boolean));
 const modelUsable = () => isPageModel(currentModel()) || state.gpuOk;
+// The start button may load a model only from the browser cache: a model that
+// still has to be downloaded is loaded only by the explicit «بارگذاری مدل» click.
+const modelReadyToRun = () => modelLoaded() || !!state.cached[currentModel()];
+const modelDownloadMB = (model) => isPageModel(model) ? PAGE_MODELS[model].downloadMB : APPROX_DOWNLOAD_MB;
+const modelName = (model) => ({microscopy: 'Microscopy', ketab: 'Ketab OCR', koochik: 'Koochik'})[model] || model;
+const DONE = 'انجام شد ✓';
 
 // ---------------------------------------------------------------------------
 // WebGPU check
@@ -163,6 +170,7 @@ function loadPageModel(model) {
   });
   state.pageLoading[model] = client.initialize(spec.init).then((ready) => {
     state.pageClients[model] = client;
+    state.cached[model] = true;
     status.textContent = `مدل آماده است (${(ready.milliseconds / 1000).toFixed(1)} ثانیه). حالا فایل‌ها را اضافه کنید.`;
     bar.hidden = true;
     showModelState();
@@ -231,6 +239,7 @@ function loadKoochik() {
       throw new Error('نسخهٔ مدل با نسخهٔ مورد انتظار یکی نیست');
     }
     state.client = client;
+    state.cached.koochik = true;
     status.textContent = `مدل آماده است (${(ready.timing.totalMilliseconds / 1000).toFixed(1)} ثانیه). حالا فایل‌ها را اضافه کنید.`;
     bar.hidden = true;
     showModelState();
@@ -305,11 +314,24 @@ function renderFiles() {
     li.append(name, meta, remove);
     return li;
   }));
+  $('clear-files').hidden = !state.files.length;
   updateButtons();
 }
 
 function updateButtons() {
-  $('start').disabled = state.running || !modelUsable() || !state.files.length;
+  const needsLoad = modelUsable() && !modelReadyToRun();
+  $('start').disabled = state.running || !modelUsable() || needsLoad || !state.files.length;
+  const hint = $('start-hint');
+  hint.hidden = state.running || !needsLoad;
+  if (!hint.hidden) {
+    hint.textContent = modelBusy()
+      ? 'صبر کنید تا بارگذاری مدل در بخش ۱ تمام شود.'
+      : `ابتدا در بخش ۱ مدل را بارگذاری کنید (بار اول حدود ${fa(modelDownloadMB(currentModel()))} مگابایت دانلود می‌شود).`;
+  }
+  $('clear-files').disabled = state.running;
+  $('keep-wrap').hidden = !state.docs.length;
+  $('keep-results').disabled = state.running;
+  document.querySelectorAll('.doc-remove').forEach((b) => { b.disabled = state.running; });
   $('stop').disabled = !state.running;
   $('load-model').disabled = !modelUsable() || modelLoaded() || modelBusy();
   $('model-choice').disabled = state.running || modelBusy();
@@ -486,12 +508,20 @@ function showEta(progress) {
 
 async function run() {
   if (state.running) return;
+  const status = $('run-status'), bar = $('run-progress');
+  const model = currentModel();
+  // Never start a download from here: only a loaded or cached model may run.
+  if (!modelLoaded() && !(await modelIsCached(model))) {
+    state.cached[model] = false;
+    updateButtons();
+    return;
+  }
   state.running = true;
   state.stopping = false;
+  for (const f of state.files) if (f.status.startsWith(DONE)) f.status = '';
   renderFiles();
-  const status = $('run-status'), bar = $('run-progress');
   status.classList.remove('error');
-  const model = currentModel();
+  const runDocs = [];
   const mode = isPageModel(model) ? 'text' : $('mode').value;
   const prompt = PROMPTS[mode];
   const pdfWidth = +$('pdf-width').value;
@@ -516,11 +546,13 @@ async function run() {
       ? new Progress(totalPages, PAGE_MODELS[model].rateKey, 3)
       : new Progress(totalPages);
     showEta(progress);
+    if (!$('keep-results').checked) clearResults();
     $('results-card').hidden = false;
 
     for (const job of jobs) {
-      const doc = {name: job.entry.file.name, isPdf: !!job.pdf, mode, pages: []};
+      const doc = {name: job.entry.file.name, model, isPdf: !!job.pdf, mode, pages: []};
       state.docs.push(doc);
+      runDocs.push(doc);
       const docView = renderDoc(doc);
       job.entry.status = 'در حال پردازش';
       renderFiles();
@@ -594,15 +626,25 @@ async function run() {
         view.wrap.classList.remove('working');
         donePages++;
       }
-      job.entry.status = 'انجام شد';
+      job.entry.status = `${DONE} (${modelName(model)})`;
       if (job.pdf) closePdf(job.pdf);
       renderFiles();
     }
     setBar(bar, 1);
     $('run-eta').hidden = true;
     const seconds = (performance.now() - started) / 1000;
-    status.textContent = `تمام شد: ${fa(totalPages)} صفحه در ${fa(Math.round(seconds))} ثانیه. فایل خروجی را از پایین دانلود کنید.`;
-    state.files = [];
+    const withText = runDocs.reduce((n, d) => n + d.pages.filter((p) => p.text.trim()).length, 0);
+    const took = `${fa(totalPages)} صفحه در ${fa(Math.round(seconds))} ثانیه`;
+    if (!withText) {
+      status.classList.add('error');
+      status.textContent = (totalPages > 1 ? `در هیچ‌کدام از ${fa(totalPages)} صفحه` : 'در فایل انتخاب‌شده') +
+        ' متنی تشخیص داده نشد. تصویر واضح‌تری را امتحان کنید یا مدل دیگری برگزینید.';
+    } else if (withText < totalPages) {
+      status.textContent = `تمام شد: ${took}. فقط ${fa(withText)} صفحه از ${fa(totalPages)} صفحه متن داشت ` +
+        '(صفحه‌های بدون متن در نتیجه نیامده‌اند). فایل خروجی را از پایین دانلود کنید.';
+    } else {
+      status.textContent = `تمام شد: ${took}. فایل خروجی را از پایین دانلود کنید.`;
+    }
   } catch (error) {
     if (error.name === 'AbortError') status.textContent = 'متوقف شد. متن‌های خوانده‌شده تا این لحظه نگه داشته شده‌اند.';
     else {
@@ -627,7 +669,15 @@ async function run() {
 function renderDoc(doc) {
   const el = document.createElement('div');
   el.className = 'doc';
-  el.append(Object.assign(document.createElement('h3'), {textContent: doc.name}));
+  const head = Object.assign(document.createElement('div'), {className: 'doc-head'});
+  const title = Object.assign(document.createElement('h3'), {textContent: doc.name});
+  const tag = Object.assign(document.createElement('span'), {className: 'chip', textContent: modelName(doc.model)});
+  const remove = Object.assign(document.createElement('button'),
+    {className: 'doc-remove', textContent: '✕', title: 'حذف این نتیجه', disabled: state.running});
+  remove.setAttribute('aria-label', 'حذف نتیجهٔ ' + doc.name);
+  remove.onclick = () => removeDoc(doc);
+  head.append(title, tag, remove);
+  el.append(head);
   $('results').append(el);
   doc.el = el;
   return el;
@@ -647,6 +697,28 @@ function addPageView(docEl, doc, page) {
   return {wrap, textarea};
 }
 
+function removeDoc(doc) {
+  if (state.running) return;
+  state.docs = state.docs.filter((d) => d !== doc);
+  doc.el?.remove();
+  $('results-card').hidden = !state.docs.length;
+  updateButtons();
+}
+
+function clearResults() {
+  state.docs = [];
+  $('results').replaceChildren();
+  $('results-card').hidden = true;
+  updateButtons();
+}
+
+// The same file read by two models: tell the copies apart in the exported files.
+function exportDocs(docs) {
+  const count = {};
+  for (const d of docs) count[d.name] = (count[d.name] || 0) + 1;
+  return docs.map((d) => count[d.name] > 1 ? {...d, name: `${d.name} (${modelName(d.model)})`} : d);
+}
+
 function pruneEmptyDocs() {
   state.docs = state.docs.filter((d) => {
     d.pages = d.pages.filter((p) => p.text.trim());
@@ -656,6 +728,7 @@ function pruneEmptyDocs() {
   // remove empty page views left by a stop
   document.querySelectorAll('.page textarea').forEach((t) => { if (!t.value.trim()) t.closest('.page').remove(); });
   $('results-card').hidden = !state.docs.length;
+  updateButtons();
 }
 
 function download(blob, name) {
@@ -668,7 +741,7 @@ function download(blob, name) {
 }
 
 async function exportAs(kind) {
-  const docs = state.docs.filter((d) => d.pages.length);
+  const docs = exportDocs(state.docs.filter((d) => d.pages.length));
   if (!docs.length) return;
   const name = baseName(docs);
   if (kind === 'txt') download(new Blob(['﻿' + toText(docs)], {type: 'text/plain;charset=utf-8'}), name + '.txt');
@@ -699,9 +772,16 @@ async function init() {
   $('load-model').onclick = () => loadModel().catch(() => {});
   $('start').onclick = run;
   $('stop').onclick = () => { state.stopping = true; if (currentModel() === 'koochik') state.client?.cancel(); $('run-status').textContent = 'در حال توقف…'; };
-  $('clear-results').onclick = () => { state.docs = []; $('results').replaceChildren(); $('results-card').hidden = true; };
+  $('clear-results').onclick = () => { if (!state.running) clearResults(); };
+  $('clear-files').onclick = () => {
+    if (state.running) return;
+    state.files = [];
+    $('run-status').textContent = '';
+    $('run-status').classList.remove('error');
+    renderFiles();
+  };
   $('copy-all').onclick = async () => {
-    try { await navigator.clipboard.writeText(toText(state.docs)); $('copy-all').textContent = 'کپی شد ✓'; }
+    try { await navigator.clipboard.writeText(toText(exportDocs(state.docs))); $('copy-all').textContent = 'کپی شد ✓'; }
     catch { $('copy-all').textContent = 'کپی نشد'; }
     setTimeout(() => { $('copy-all').textContent = 'کپی همهٔ متن'; }, 2000);
   };
@@ -718,6 +798,7 @@ async function init() {
       state.client = null;
       await caches.delete(BINA_CACHE_NAME).catch(() => {});
     }
+    state.cached[model] = false;
     showModelState();
     $('model-status').textContent = 'مدل از حافظهٔ مرورگر پاک شد.';
     updateButtons();
@@ -753,7 +834,9 @@ async function applyModelChoice() {
   $('model-note').textContent = note;
   showModelState();
   updateButtons();
-  if (await modelIsCached(model) && currentModel() === model && !modelLoaded()) {
+  state.cached[model] = await modelIsCached(model);
+  if (currentModel() === model) updateButtons();
+  if (state.cached[model] && currentModel() === model && !modelLoaded()) {
     $('model-note').textContent = note + ' این مدل قبلاً در این مرورگر ذخیره شده و بدون دانلود دوباره بالا می‌آید.';
   }
 }

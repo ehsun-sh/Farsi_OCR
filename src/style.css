@@ -164,7 +164,13 @@ select, input[type=text] {
 }
 
 .doc { margin-top: 18px; }
-.doc h3 { margin: 0 0 6px; font-size: 1rem; direction: ltr; text-align: right; overflow-wrap: anywhere; }
+.doc-head { display: flex; align-items: center; gap: 8px; margin: 0 0 6px; }
+.doc h3 { margin: 0; flex: 1; min-width: 0; font-size: 1rem; direction: ltr; text-align: right; overflow-wrap: anywhere; }
+.doc-remove { border: 0; background: none; color: var(--muted); cursor: pointer; font-size: 1.1rem; padding: 0 4px; }
+.doc-remove:hover:not(:disabled) { color: var(--accent); }
+.doc-remove:disabled { visibility: hidden; }
+.check { display: inline-flex; align-items: center; gap: 6px; color: var(--muted); cursor: pointer; align-self: center; }
+.hint { margin: 8px 0 0; color: var(--accent); }
 .page { margin-bottom: 12px; }
 .page-label { font-size: .85rem; color: var(--muted); margin-bottom: 2px; }
 .page textarea {
