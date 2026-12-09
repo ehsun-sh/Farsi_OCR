@@ -312,7 +312,7 @@ function updateButtons() {
   $('clear-files').disabled = state.running;
   $('keep-wrap').hidden = !state.docs.length;
   $('keep-results').disabled = state.running;
-  document.querySelectorAll('.doc-remove').forEach((b) => { b.disabled = state.running; });
+  document.querySelectorAll('.doc-remove, .doc-save').forEach((b) => { b.disabled = state.running; });
   $('stop').disabled = !state.running;
   $('load-model').disabled = !modelUsable() || modelLoaded() || modelBusy();
   const locked = state.running || modelBusy();
@@ -394,7 +394,21 @@ async function pdfPageToCanvas(pdf, number, targetWidth) {
   return canvas;
 }
 
-const pdfPageToPng = async (pdf, number, targetWidth) => canvasToPng(await pdfPageToCanvas(pdf, number, targetWidth));
+
+// A light JPEG of a rendered PDF page, shown beside its text for proofreading.
+// Its object URL is revoked when the result is removed (revokePreviews).
+const PREVIEW_WIDTH = 1100;
+async function previewUrl(canvas) {
+  const scale = Math.min(1, PREVIEW_WIDTH / canvas.width);
+  const small = document.createElement('canvas');
+  small.width = Math.max(1, Math.round(canvas.width * scale));
+  small.height = Math.max(1, Math.round(canvas.height * scale));
+  small.getContext('2d').drawImage(canvas, 0, 0, small.width, small.height);
+  const blob = await new Promise((resolve) => small.toBlob(resolve, 'image/jpeg', 0.82));
+  small.width = small.height = 0;
+  return blob ? URL.createObjectURL(blob) : null;
+}
+const revokePreviews = (pages) => { for (const p of pages) if (p.previewUrl) { URL.revokeObjectURL(p.previewUrl); p.previewUrl = null; } };
 const canvasPixels = (canvas) => canvas.getContext('2d').getImageData(0, 0, canvas.width, canvas.height);
 
 function parsePages(spec, count) {
@@ -553,6 +567,7 @@ async function run() {
 
         if (isPageModel(model)) {
           const canvas = job.pdf ? await pdfPageToCanvas(job.pdf, number, {dpi: 200}) : await imageToCanvas(job.entry.file);
+          view.showImage(job.pdf ? await previewUrl(canvas) : URL.createObjectURL(job.entry.file));
           progress.addPage([{patches: 1}]);
           progress.currentPatches = 1;
           progress.current = 0.1;
@@ -568,13 +583,22 @@ async function run() {
           setBar(bar, progress.fraction);
           showEta(progress);
           page.text = result.text;
-          view.textarea.value = page.text;
+          view.setText(page.text);
           view.wrap.classList.remove('working');
           donePages++;
           continue;
         }
 
-        const png = job.pdf ? await pdfPageToPng(job.pdf, number, pdfWidth) : await imageToPng(job.entry.file);
+        let png;
+        if (job.pdf) {
+          const canvas = await pdfPageToCanvas(job.pdf, number, pdfWidth);
+          view.showImage(await previewUrl(canvas));
+          png = await canvasToPng(canvas);
+          canvas.width = canvas.height = 0;
+        } else {
+          view.showImage(URL.createObjectURL(job.entry.file));
+          png = await imageToPng(job.entry.file);
+        }
         const {regions} = await state.layout.partition(png);
         progress.addPage(regions);
         showEta(progress);
@@ -591,7 +615,7 @@ async function run() {
               : m.stage === 'neck' || m.stage === 'prefill' ? 'آماده‌سازی خواندن'
               : `خواندن متن${m.tokens ? ` — ${fa(m.tokens)} توکن` : ''}`;
             status.textContent = `${where}${partLabel}: ${stage}…`;
-            if (m.text !== undefined) view.textarea.value = [...texts, m.text].filter(Boolean).join(joiner);
+            if (m.text !== undefined) view.setText([...texts, m.text].filter(Boolean).join(joiner));
             progress.current = Math.max(progress.current, blockFraction(m));
             setBar(bar, progress.fraction);
             showEta(progress);
@@ -605,7 +629,7 @@ async function run() {
           showEta(progress);
           texts.push(result.selected.ocr_prediction);
           page.text = texts.filter(Boolean).join(joiner);
-          view.textarea.value = page.text;
+          view.setText(page.text);
         }
         view.wrap.classList.remove('working');
         donePages++;
@@ -660,36 +684,78 @@ function renderDoc(doc) {
     {className: 'doc-remove', textContent: '✕', title: 'حذف این نتیجه', disabled: state.running});
   remove.setAttribute('aria-label', 'حذف نتیجهٔ ' + doc.name);
   remove.onclick = () => removeDoc(doc);
-  head.append(title, tag, remove);
+  const save = Object.assign(document.createElement('button'),
+    {className: 'btn ghost small doc-save', textContent: '⬇ Word', title: 'دانلود همین سند به‌صورت Word'});
+  save.onclick = () => exportAs('docx', [doc]);
+  head.append(title, tag, save, remove);
   el.append(head);
   $('results').append(el);
   doc.el = el;
   return el;
 }
 
+const countLabel = (text) => {
+  const words = text.trim() ? text.trim().split(/\s+/).length : 0;
+  const chars = text.replace(/\s/g, '').length;
+  return `${fa(words)} کلمه · ${fa(chars)} نویسه`;
+};
+// The original page beside its text: open by default on wide screens, folded above the text on phones.
+const wideScreen = () => matchMedia('(min-width: 820px)').matches;
+
 function addPageView(docEl, doc, page) {
   const wrap = document.createElement('div');
   wrap.className = 'page';
-  if (doc.isPdf) wrap.append(Object.assign(document.createElement('div'), {className: 'page-label', textContent: `صفحهٔ ${fa(page.number)}`}));
+  const tools = Object.assign(document.createElement('div'), {className: 'page-tools'});
+  if (doc.isPdf) tools.append(Object.assign(document.createElement('span'), {className: 'page-label', textContent: `صفحهٔ ${fa(page.number)}`}));
+  const count = Object.assign(document.createElement('span'), {className: 'page-count'});
+  const copy = Object.assign(document.createElement('button'), {className: 'btn ghost small', textContent: doc.isPdf ? 'کپی متن این صفحه' : 'کپی متن'});
+  copy.onclick = async () => {
+    try { await navigator.clipboard.writeText(page.text.trim()); copy.textContent = 'کپی شد ✓'; } catch { copy.textContent = 'کپی نشد'; }
+    setTimeout(() => { copy.textContent = doc.isPdf ? 'کپی متن این صفحه' : 'کپی متن'; }, 2000);
+  };
+  tools.append(count, copy);
+
+  const body = Object.assign(document.createElement('div'), {className: 'page-body'});
   const textarea = document.createElement('textarea');
   textarea.dir = 'auto';
   textarea.spellcheck = false;
   textarea.setAttribute('aria-label', `متن ${doc.name}${doc.isPdf ? ' صفحهٔ ' + page.number : ''}`);
-  textarea.addEventListener('input', () => { page.text = textarea.value; });
-  wrap.append(textarea);
+  const refresh = () => { count.textContent = countLabel(page.text); };
+  textarea.addEventListener('input', () => { page.text = textarea.value; refresh(); });
+  body.append(textarea);
+  wrap.append(tools, body);
   docEl.append(wrap);
-  return {wrap, textarea};
+  refresh();
+
+  const showImage = (url) => {
+    if (!url) return;
+    page.previewUrl = url;
+    const details = Object.assign(document.createElement('details'), {className: 'page-image', open: wideScreen()});
+    const summary = Object.assign(document.createElement('summary'), {textContent: 'نمایش تصویر اصلی'});
+    details.addEventListener('toggle', () => { summary.textContent = details.open ? 'پنهان کردن تصویر' : 'نمایش تصویر اصلی'; });
+    const scroller = Object.assign(document.createElement('div'), {className: 'page-image-scroll'});
+    const img = Object.assign(document.createElement('img'), {src: url, alt: `تصویر اصلی ${doc.name}${doc.isPdf ? ' صفحهٔ ' + fa(page.number) : ''}`, title: 'برای بزرگ‌نمایی کلیک کنید'});
+    img.onclick = () => img.classList.toggle('zoomed');
+    scroller.append(img);
+    details.append(summary, scroller);
+    body.append(details);
+    summary.textContent = details.open ? 'پنهان کردن تصویر' : 'نمایش تصویر اصلی';
+  };
+  const setText = (text) => { page.text = text; textarea.value = text; refresh(); };
+  return {wrap, textarea, showImage, setText};
 }
 
 function removeDoc(doc) {
   if (state.running) return;
   state.docs = state.docs.filter((d) => d !== doc);
+  revokePreviews(doc.pages);
   doc.el?.remove();
   $('results-card').hidden = !state.docs.length;
   updateButtons();
 }
 
 function clearResults() {
+  for (const d of state.docs) revokePreviews(d.pages);
   state.docs = [];
   $('results').replaceChildren();
   $('results-card').hidden = true;
@@ -705,6 +771,7 @@ function exportDocs(docs) {
 
 function pruneEmptyDocs() {
   state.docs = state.docs.filter((d) => {
+    revokePreviews(d.pages.filter((p) => !p.text.trim()));
     d.pages = d.pages.filter((p) => p.text.trim());
     if (!d.pages.length) { d.el?.remove(); return false; }
     return true;
@@ -724,8 +791,8 @@ function download(blob, name) {
   setTimeout(() => URL.revokeObjectURL(url), 30_000);
 }
 
-async function exportAs(kind) {
-  const docs = exportDocs(state.docs.filter((d) => d.pages.length));
+async function exportAs(kind, only = null) {
+  const docs = exportDocs((only || state.docs).filter((d) => d.pages.length));
   if (!docs.length) return;
   const name = baseName(docs);
   if (kind === 'txt') download(new Blob(['﻿' + toText(docs)], {type: 'text/plain;charset=utf-8'}), name + '.txt');
