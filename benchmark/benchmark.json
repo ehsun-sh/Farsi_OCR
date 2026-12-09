@@ -1,0 +1,15 @@
+{
+  "categories": [
+    {"id": "book-clean", "title": "کتاب اسکن‌شده (کیفیت خوب)"},
+    {"id": "book-poor", "title": "کتاب اسکن‌شده (کیفیت پایین)"},
+    {"id": "handwriting", "title": "دست‌خط"},
+    {"id": "poetry", "title": "شعر و صفحهٔ چندستونه"}
+  ],
+  "scoring": {
+    "accuracyWeight": 0.7,
+    "speedWeight": 0.3,
+    "fastSeconds": 1,
+    "slowSeconds": 100
+  },
+  "runs": 3
+}
