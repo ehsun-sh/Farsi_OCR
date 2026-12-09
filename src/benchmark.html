@@ -1,0 +1,103 @@
+<!doctype html>
+<html lang="fa" dir="rtl">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>بنچمارک مدل‌های OCR فارسی</title>
+  <meta name="description" content="مقایسهٔ دقت و سرعت مدل‌های OCR فارسی (Bina 0.4 Microscopy، Bina 0.4 Koochik، Ketab OCR) روی صفحه‌های نمونهٔ ثابت.">
+  <link rel="icon" href="favicon.png" type="image/png">
+  <link rel="apple-touch-icon" href="apple-touch-icon.png">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Vazirmatn:wght@400;500;700&display=swap">
+  <link rel="stylesheet" href="style.css">
+  <script type="module" src="benchmark.js"></script>
+</head>
+<body>
+  <header class="site-header">
+    <div class="wrap bar">
+      <a class="brand" href="./" aria-label="Farsi OCR">
+        <img class="logo" src="logo.png" alt="" width="54" height="32">
+        <span class="brand-name" dir="ltr">Farsi OCR</span>
+        <span class="chip version-chip" dir="ltr" title="__APP_BUILD_TITLE__">v__APP_VERSION__</span>
+      </a>
+      <nav class="nav">
+        <a class="btn" href="./">بازگشت به OCR</a>
+      </nav>
+    </div>
+  </header>
+
+  <section class="top">
+    <div class="wrap">
+      <h1>بنچمارک مدل‌ها</h1>
+      <p class="lead">همهٔ مدل‌ها روی صفحه‌های نمونهٔ ثابت سنجیده می‌شوند: دقت با مقایسه با متن درستِ تایپ‌شده، و سرعت با زمان خواندن هر صفحه.</p>
+    </div>
+  </section>
+
+  <main class="wrap">
+    <section class="card">
+      <div class="card-head">
+        <h2>جدول نتایج</h2>
+        <span id="sample-count" class="chip"></span>
+      </div>
+      <p id="empty-note" class="muted" hidden></p>
+      <div class="table-wrap"><table id="results" class="bench-table" hidden></table></div>
+      <p class="small muted">برای دیدن جزئیات (درصد خطا، زمان هر صفحه و تفاوت متن با متن درست) روی هر ردیف بزنید.</p>
+      <div id="details"></div>
+    </section>
+
+    <section class="card">
+      <div class="card-head"><h2>اجرای بنچمارک در همین مرورگر</h2></div>
+      <div class="opt-grid">
+        <label>مدل
+          <select id="bench-model"></select>
+        </label>
+        <label>تعداد اجرای هر صفحه
+          <select id="bench-runs">
+            <option value="1">۱</option><option value="3" selected>۳</option><option value="5">۵</option>
+          </select>
+        </label>
+        <label>نام سخت‌افزار (برای جدول)
+          <input type="text" id="bench-machine" placeholder="مثلاً: لپ‌تاپ RTX 5070">
+        </label>
+      </div>
+      <div class="progress" id="bench-progress" hidden><div class="bar"></div></div>
+      <p id="bench-status" class="status" role="status"></p>
+      <div class="row">
+        <button id="bench-run" class="btn primary">شروع بنچمارک</button>
+        <button id="bench-stop" class="btn ghost" hidden>توقف</button>
+        <label class="btn ghost">افزودن فایل نتیجه (JSON)…
+          <input type="file" id="bench-file" accept=".json,application/json" multiple hidden>
+        </label>
+      </div>
+      <p class="small muted">پیش از اندازه‌گیری، یک صفحه یک بار «گرم‌کردن» خوانده می‌شود و حساب نمی‌شود. زمان بارگذاری مدل جدا ثبت می‌شود و در امتیاز سرعت نیست.
+        نتیجهٔ برنامهٔ کامپیوتر را با <code dir="ltr">FarsiOCR --bench</code> بسازید و این‌جا اضافه کنید.</p>
+    </section>
+
+    <section class="card">
+      <div class="card-head"><h2>روش امتیازدهی</h2></div>
+      <ul class="how">
+        <li><b>دقت</b> با <b>CER</b> (درصد خطای حرفی: تعداد حرف‌هایی که باید اضافه، حذف یا عوض شوند تقسیم بر طول متن درست) سنجیده می‌شود: امتیاز دقت = ۱۰۰ × (۱ − CER).
+          <b>WER</b> (درصد خطای کلمه‌ای) هم برای اطلاع نشان داده می‌شود.</li>
+        <li><b>سرعت</b>: میانهٔ زمان چند اجرای هر صفحه، میانگین روی صفحه‌های هر دسته. <span id="speed-rule"></span></li>
+        <li><b>امتیاز هر دسته</b> = <span id="weights"></span>؛ <b>امتیاز کل</b> میانگین امتیاز دسته‌هاست.</li>
+        <li>پیش از مقایسه این تفاوت‌ها که خطای خواندن نیستند یکسان می‌شوند:
+          <ul id="norm-rules"></ul></li>
+        <li>سرعت به سخت‌افزار بستگی دارد؛ فقط نتیجه‌هایی را که روی یک دستگاه گرفته شده‌اند با هم مقایسه کنید (ستون «سخت‌افزار»).</li>
+      </ul>
+    </section>
+
+    <section class="card">
+      <div class="card-head"><h2>صفحه‌های نمونه</h2></div>
+      <div id="samples"></div>
+    </section>
+  </main>
+
+  <footer class="site-footer">
+    <div class="wrap foot-bottom">
+      <p>مدل‌ها: Bina 0.4 Microscopy و Bina 0.4 Koochik ساختهٔ Reza2kn، و Ketab OCR ساختهٔ iw4p. جزئیات مجوزها در <a href="./">صفحهٔ اصلی</a>.</p>
+      <p class="version" dir="ltr">Farsi OCR v__APP_VERSION__ · build __APP_COMMIT__ · __APP_BUILD_DATE__</p>
+    </div>
+  </footer>
+</body>
+</html>

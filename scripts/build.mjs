@@ -16,6 +16,7 @@ import {createHash} from 'node:crypto';
 import {cp, mkdir, readFile, rm, writeFile} from 'node:fs/promises';
 import {dirname, join} from 'node:path';
 import {fileURLToPath} from 'node:url';
+import {loadBenchmark} from './bench-data.mjs';
 
 const root = join(dirname(fileURLToPath(import.meta.url)), '..');
 const dist = join(root, 'dist');
@@ -130,12 +131,14 @@ const shortCommit = commit.slice(0, 7);
 const buildDate = new Date().toISOString().slice(0, 16).replace('T', ' ') + ' UTC';
 const version = {version: pkg.version, commit, buildDate};
 await writeFile(join(dist, 'version.json'), JSON.stringify(version, null, 2) + '\n');
-const indexFile = join(dist, 'index.html');
+for (const page of ['index.html', 'benchmark.html']) {
+const indexFile = join(dist, page);
 await writeFile(indexFile, (await readFile(indexFile, 'utf8'))
   .replaceAll('__APP_VERSION__', pkg.version)
   .replaceAll('__APP_COMMIT__', shortCommit)
   .replaceAll('__APP_BUILD_DATE__', buildDate)
   .replaceAll('__APP_BUILD_TITLE__', `commit ${shortCommit}, built ${buildDate}`));
+}
 console.log(`Farsi OCR v${pkg.version} (${shortCommit})`);
 
 // --- vendor libraries -------------------------------------------------------
@@ -154,6 +157,15 @@ for (const f of ['ort.wasm.min.mjs', 'ort-wasm-simd-threaded.mjs', 'ort-wasm-sim
   await cp(join(ortDist, f), join(dist, 'vendor/ort', f));
 }
 await put('microscopy/NOTICE.txt', MICRO_NOTICE);
+
+// --- benchmark --------------------------------------------------------------
+// Sample pages are copied as they are; ground truth and saved results go into
+// one manifest that benchmark.html reads.
+const bench = await loadBenchmark(root);
+await cp(join(root, 'benchmark/samples'), join(dist, 'benchmark/samples'), {recursive: true, filter: (p) => !/\.(txt|md)$|[\\/]\.[^\\/]*$/.test(p)});
+await put('benchmark/manifest.json', JSON.stringify({...bench, problems: undefined}) + '\n');
+for (const p of bench.problems) console.warn('benchmark: ' + p);
+console.log(`benchmark: ${bench.samples.length} sample pages, ${bench.results.length} saved results`);
 
 // --- Bina runtime -----------------------------------------------------------
 if (process.env.BINA_SKIP_DOWNLOAD) {

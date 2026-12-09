@@ -3,9 +3,17 @@
   FarsiOCR.exe --check report.txt
   FarsiOCR.exe --ocr scan.pdf photo.jpg --out result.docx [--model microscopy|ketab|koochik]
                [--device cpu|cuda|auto] [--mode text|markdown] [--pages 1-3] [--download] [--log run.log]
+  FarsiOCR.exe --bench benchmark --model ketab [--runs 3] [--machine "my laptop"] [--out result.json] [--log run.log]
   (--device and --mode apply to the Koochik model only.)
+
+--bench reads every sample page in <folder>/<category>/<page>.png|.jpg (or <folder>/samples/...), one warm-up
+read first, then each page --runs times, and writes a result file (JSON) to add on the site's benchmark page
+or to commit in benchmark/results/. Model loading is timed separately from the pages.
 """
 import argparse
+import datetime
+import json
+import os
 import pathlib
 import platform
 import sys
@@ -75,10 +83,20 @@ def main(argv):
     p.add_argument('--pdf-width', type=int, default=1240)
     p.add_argument('--download', action='store_true', help='download the model (and CUDA libraries if --device cuda)')
     p.add_argument('--log')
+    p.add_argument('--bench', help='folder of benchmark sample pages')
+    p.add_argument('--runs', type=int, default=3)
+    p.add_argument('--machine', default='', help='hardware name shown in the benchmark table')
     a = p.parse_args(argv)
     if a.check:
         return check(a.check)
     log = _writer(a.log)
+    if a.bench:
+        try:
+            return bench(a, log)
+        except Exception:
+            import traceback
+            log('FAILED\n' + traceback.format_exc())
+            return 1
     if a.model in ('microscopy', 'ketab'):
         try:
             return run_page_model(a, log)
@@ -166,4 +184,120 @@ def write_output(a, docs, log, tick, device):
     else:
         out.write_text(exporters.to_text(docs), encoding='utf-8')
     log(f'done in {time.monotonic() - tick:.1f}s on {device} -> {out}')
+    return 0
+
+
+# ---------------------------------------------------------------------------
+# Benchmark
+
+def _ensure_model(a, log):
+    if a.model in ('microscopy', 'ketab'):
+        ready, download = {'microscopy': (downloads.micro_ready, downloads.download_micro),
+                           'ketab': (downloads.ketab_ready, downloads.download_ketab)}[a.model]
+        if a.download or not ready():
+            log(f'checking/downloading the {a.model} model')
+            download(lambda done, total: done == total and log(f'download/verify {done / 1e6:.1f} MB'))
+        return
+    if a.download or not downloads.model_ready():
+        log('checking/downloading the model')
+        downloads.download_model(lambda done, total: done == total and log(f'download/verify {done / 1e6:.0f} MB'))
+    if a.device == 'cuda' and not downloads.cuda_ready():
+        downloads.download_cuda(lambda done, total: done == total and log(f'download/verify {done / 1e6:.0f} MB'))
+
+
+def _open_reader(a, log):
+    """Loads the model. Returns (read(path) -> text, device), reading pages as the app does."""
+    from .documents import Document
+    if a.model in ('microscopy', 'ketab'):
+        if a.model == 'ketab':
+            from .ketab import KetabEngine
+            engine = KetabEngine(log=log)
+        else:
+            from .micro import MicroEngine
+            engine = MicroEngine(log=log)
+        return (lambda path: engine.page(Document(path).render(1, dpi=200, max_width=None))['text']), 'CPU'
+    from . import layout
+    from .engine import Engine
+    cuda = str(downloads.cuda_dir()) if downloads.cuda_ready() else None
+    engine = Engine(downloads.model_dir(), device=a.device, cuda_dir=cuda, log=log)
+
+    def read(path):
+        rgb = Document(path).render(1, a.pdf_width)
+        texts = []
+        for block in layout.blocks(rgb):
+            x0, y0, x1, y1 = block['bbox']
+            text = engine.transcribe(rgb[y0:y1, x0:x1], 'text')['text']
+            if text:
+                texts.append(text)
+        return '\n'.join(texts)
+    return read, engine.device.upper()
+
+
+def _cpu_name():
+    try:
+        if sys.platform == 'win32':
+            import winreg
+            key = winreg.OpenKey(winreg.HKEY_LOCAL_MACHINE, r'HARDWARE\DESCRIPTION\System\CentralProcessor\0')
+            return winreg.QueryValueEx(key, 'ProcessorNameString')[0].strip()
+        if sys.platform == 'darwin':
+            import subprocess
+            return subprocess.run(['sysctl', '-n', 'machdep.cpu.brand_string'], capture_output=True, text=True).stdout.strip()
+        for line in open('/proc/cpuinfo', encoding='utf-8'):
+            if line.startswith('model name'):
+                return line.split(':', 1)[1].strip()
+    except Exception:
+        pass
+    return platform.processor()
+
+
+def bench_samples(folder):
+    """[(category, sample id, path)] for every image in <folder>/<category>/ (or <folder>/samples/<category>/)."""
+    from .documents import IMAGE_EXTS
+    root = pathlib.Path(folder)
+    if (root / 'samples').is_dir():
+        root = root / 'samples'
+    out = []
+    for cat in sorted(p for p in root.iterdir() if p.is_dir()):
+        for f in sorted(cat.iterdir()):
+            if f.is_file() and not f.name.startswith('.') and f.suffix.lower() in IMAGE_EXTS:
+                out.append((cat.name, f.stem, f))
+    return out
+
+
+def bench(a, log):
+    from . import __version__ as version
+    samples = bench_samples(a.bench)
+    if not samples:
+        log(f'no sample pages found in {a.bench}')
+        return 1
+    _ensure_model(a, log)
+    tick = time.monotonic()
+    read, device = _open_reader(a, log)
+    load_seconds = time.monotonic() - tick
+    log(f'{a.model} ready on {device} in {load_seconds:.1f}s; {len(samples)} sample pages, {a.runs} runs each')
+    t = time.monotonic()
+    read(samples[0][2])
+    log(f'warm-up {time.monotonic() - t:.2f}s')
+    pages = []
+    for category, sample, path in samples:
+        seconds, text = [], ''
+        for _ in range(max(1, a.runs)):
+            t = time.monotonic()
+            text = read(path)
+            seconds.append(round(time.monotonic() - t, 3))
+        pages.append({'category': category, 'sample': sample, 'seconds': seconds, 'text': text})
+        log(f'{category}/{sample}: ' + ' '.join(f'{x:.2f}s' for x in seconds))
+    labels = {'microscopy': 'Bina 0.4 Microscopy', 'ketab': 'Ketab OCR', 'koochik': 'Bina 0.4 Koochik'}
+    summary = f'{platform.system()} {platform.release()} · {_cpu_name()} · {os.cpu_count()} CPU threads'
+    result = {
+        'schema': 1, 'model': a.model, 'label': labels.get(a.model, a.model), 'runtime': 'desktop', 'device': device,
+        'appVersion': version, 'machine': {'name': a.machine or None, 'summary': summary},
+        'date': datetime.datetime.now(datetime.timezone.utc).isoformat(timespec='seconds'),
+        'runs': max(1, a.runs), 'warmup': 1, 'loadSeconds': round(load_seconds, 2), 'pages': pages,
+    }
+    if not result['machine']['name']:
+        del result['machine']['name']
+    out = pathlib.Path(a.out or f'desktop-{a.model}.json')
+    out.write_text(json.dumps(result, ensure_ascii=False, indent=1) + '\n', encoding='utf-8')
+    log(f'benchmark written to {out}')
     return 0
