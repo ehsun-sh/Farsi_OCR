@@ -1,6 +1,5 @@
-import {APPROX_DOWNLOAD_MB, BINA_CACHE_NAME, BINA_CANDIDATE_SHA256, BINA_SOURCE_STEP, PROMPTS,
-  MICRO_BASE, MICRO_CACHE_NAME, MICRO_DOWNLOAD_MB, MICRO_READER,
-  KETAB_BASE, KETAB_CACHE_NAME, KETAB_DOWNLOAD_MB, KETAB_LINES, KETAB_READER} from './config.js';
+import {APPROX_DOWNLOAD_MB, BINA_CANDIDATE_SHA256, BINA_SOURCE_STEP, PROMPTS} from './config.js';
+import {DEFAULT_MODEL, MODELS, MODEL_BY_ID, deleteModelCache, hardwareLabel, isModelCached, licenseLabel, sizeLabel} from './models.js';
 import {BinaClient, LayoutClient, PageModelClient, modelResolveBase} from './bina-client.js';
 import {baseName, toDocx, toMarkdown, toText} from './exporters.js';
 
@@ -26,36 +25,22 @@ const state = {
   cached: {},          // model -> true when its files are already in Cache Storage
 };
 
-// Which model runs: 'microscopy' (default, small, CPU), 'ketab' (Ketab OCR, small, CPU)
-// or 'koochik' (large, WebGPU). Microscopy and Ketab read whole pages in a CPU worker.
+// Which model runs comes from the model catalog (models.js). 'page' models
+// (Microscopy, Ketab) read whole pages in a CPU worker; Koochik reads blocks on WebGPU.
 const MODEL_KEY = 'farsi-ocr:model';
-const currentModel = () => $('model-choice').value;
-const PAGE_MODELS = {
-  microscopy: {
-    worker: './microscopy-worker.js', downloadMB: MICRO_DOWNLOAD_MB, cacheName: MICRO_CACHE_NAME, marker: MICRO_READER,
-    init: {base: MICRO_BASE, reader: MICRO_READER, cacheName: MICRO_CACHE_NAME},
-    rateKey: 'farsi-ocr:sec-per-page-microscopy',
-  },
-  ketab: {
-    worker: './ketab-worker.js', downloadMB: KETAB_DOWNLOAD_MB, cacheName: KETAB_CACHE_NAME, marker: KETAB_READER,
-    init: {base: KETAB_BASE, reader: KETAB_READER, lines: KETAB_LINES, cacheName: KETAB_CACHE_NAME},
-    rateKey: 'farsi-ocr:sec-per-page-ketab',
-  },
-};
-const isPageModel = (model) => model in PAGE_MODELS;
-const MODEL_NOTES = {
-  microscopy: `مدل سبک بینا (Microscopy): بار اول حدود ${fa(MICRO_DOWNLOAD_MB)} مگابایت دانلود می‌شود و روی CPU همین مرورگر اجرا می‌شود؛ کارت گرافیک لازم نیست. هر صفحه معمولاً چند ثانیه طول می‌کشد.`,
-  ketab: `مدل Ketab OCR (ساختهٔ iw4p، مخصوص کتاب‌های چاپی): بار اول حدود ${fa(KETAB_DOWNLOAD_MB)} مگابایت دانلود می‌شود و روی CPU همین مرورگر اجرا می‌شود؛ کارت گرافیک لازم نیست. متن را همان‌طور که چاپ شده می‌خواند (با نیم‌فاصله و اعراب) و بیت‌های شعر را دو مصراع در یک خط می‌گذارد.`,
-  koochik: `مدل بزرگ بینا (Koochik): بار اول حدود ${fa(APPROX_DOWNLOAD_MB)} مگابایت از Hugging Face دانلود می‌شود و به WebGPU (کارت گرافیک) نیاز دارد. کندتر است ولی حالت Markdown (عنوان و جدول) هم دارد.`,
-};
+const currentModel = () => document.querySelector('input[name=model]:checked')?.value || DEFAULT_MODEL;
+const isPageModel = (model) => MODEL_BY_ID[model]?.kind === 'page';
+const modelNote = (model) => `${MODEL_BY_ID[model].label}: بار اول حدود ${fa(MODEL_BY_ID[model].downloadMB)} مگابایت دانلود می‌شود. ${MODEL_BY_ID[model].note}`;
+const capable = (key) => MODELS.filter((m) => m.capabilities[key]);
 const modelLoaded = () => isPageModel(currentModel()) ? !!state.pageClients[currentModel()] : !!state.client;
 const modelBusy = () => !!(state.loading || Object.values(state.pageLoading).some(Boolean));
-const modelUsable = () => isPageModel(currentModel()) || state.gpuOk;
+const modelUsable = () => MODEL_BY_ID[currentModel()].runtime !== 'webgpu' || state.gpuOk;
 // The start button may load a model only from the browser cache: a model that
 // still has to be downloaded is loaded only by the explicit «بارگذاری مدل» click.
 const modelReadyToRun = () => modelLoaded() || !!state.cached[currentModel()];
-const modelDownloadMB = (model) => isPageModel(model) ? PAGE_MODELS[model].downloadMB : APPROX_DOWNLOAD_MB;
-const modelName = (model) => ({microscopy: 'Microscopy', ketab: 'Ketab OCR', koochik: 'Koochik'})[model] || model;
+const modelDownloadMB = (model) => MODEL_BY_ID[model].downloadMB;
+const modelName = (model) => MODEL_BY_ID[model]?.short || model;
+const isLoaded = (model) => isPageModel(model) ? !!state.pageClients[model] : !!state.client;
 const DONE = 'انجام شد ✓';
 
 // ---------------------------------------------------------------------------
@@ -118,14 +103,7 @@ function showGpuInfo(adapter) {
   el.innerHTML = `کارت گرافیک: <b dir="ltr">${name.replace(/[<>&]/g, '')}</b>${tip}`;
 }
 
-async function modelIsCached(model) {
-  const [name, file] = isPageModel(model) ? [PAGE_MODELS[model].cacheName, PAGE_MODELS[model].marker] : [BINA_CACHE_NAME, 'decoder.int4.onnx.data'];
-  try {
-    if (!(await caches.has(name))) return false;
-    const keys = await (await caches.open(name)).keys();
-    return keys.some((r) => r.url.includes(file));
-  } catch { return false; }
-}
+const modelIsCached = isModelCached;
 
 // ---------------------------------------------------------------------------
 // Model loading
@@ -149,7 +127,7 @@ function loadModel() {
 }
 
 function loadPageModel(model) {
-  const spec = PAGE_MODELS[model];
+  const spec = MODEL_BY_ID[model];
   if (state.pageClients[model]) return Promise.resolve(state.pageClients[model]);
   if (state.pageLoading[model]) return state.pageLoading[model];
   const status = $('model-status'), bar = $('model-progress');
@@ -172,6 +150,7 @@ function loadPageModel(model) {
   state.pageLoading[model] = client.initialize(spec.init).then((ready) => {
     state.pageClients[model] = client;
     state.cached[model] = true;
+    renderModelCards();
     status.textContent = `مدل آماده است (${faSec(ready.milliseconds)} ثانیه). حالا فایل‌ها را اضافه کنید.`;
     bar.hidden = true;
     showModelState();
@@ -241,6 +220,7 @@ function loadKoochik() {
     }
     state.client = client;
     state.cached.koochik = true;
+    renderModelCards();
     status.textContent = `مدل آماده است (${faSec(ready.timing.totalMilliseconds)} ثانیه). حالا فایل‌ها را اضافه کنید.`;
     bar.hidden = true;
     showModelState();
@@ -335,9 +315,12 @@ function updateButtons() {
   document.querySelectorAll('.doc-remove').forEach((b) => { b.disabled = state.running; });
   $('stop').disabled = !state.running;
   $('load-model').disabled = !modelUsable() || modelLoaded() || modelBusy();
-  $('model-choice').disabled = state.running || modelBusy();
-  $('mode').disabled = isPageModel(currentModel());
-  $('pdf-width').disabled = isPageModel(currentModel());
+  const locked = state.running || modelBusy();
+  document.querySelectorAll('input[name=model]').forEach((r) => { r.disabled = locked; });
+  const caps = MODEL_BY_ID[currentModel()].capabilities;
+  $('mode').disabled = !caps.markdown;
+  $('pdf-width').disabled = !caps.pdfWidth;
+  $('clear-all-cache').disabled = locked;
   $('file-input').disabled = state.running;
 }
 
@@ -544,7 +527,7 @@ async function run() {
     const totalPages = jobs.reduce((n, j) => n + j.pages.length, 0);
     let donePages = 0;
     const progress = isPageModel(model)
-      ? new Progress(totalPages, PAGE_MODELS[model].rateKey, 3)
+      ? new Progress(totalPages, MODEL_BY_ID[model].rateKey, 3)
       : new Progress(totalPages);
     showEta(progress);
     if (!$('keep-results').checked) clearResults();
@@ -790,46 +773,107 @@ async function init() {
   $('clear-cache').onclick = async () => {
     if (state.running || modelBusy()) return;
     const model = currentModel();
-    if (isPageModel(model)) {
-      state.pageClients[model]?.close();
-      delete state.pageClients[model];
-      await caches.delete(PAGE_MODELS[model].cacheName).catch(() => {});
-    } else {
-      state.client?.close();
-      state.client = null;
-      await caches.delete(BINA_CACHE_NAME).catch(() => {});
-    }
-    state.cached[model] = false;
-    showModelState();
+    await forgetModel(model);
     $('model-status').textContent = 'مدل از حافظهٔ مرورگر پاک شد.';
-    updateButtons();
+    applyModelChoice();
+  };
+  $('clear-all-cache').onclick = async () => {
+    if (state.running || modelBusy()) return;
+    for (const m of MODELS) await forgetModel(m.id);
+    $('model-status').textContent = 'همهٔ مدل‌ها از حافظهٔ مرورگر پاک شدند.';
+    applyModelChoice();
   };
 
-  const choice = $('model-choice');
-  const valid = (id) => [...choice.options].some((o) => o.value === id);
+  buildModelCards();
+  const valid = (id) => id in MODEL_BY_ID;
+  let chosen = DEFAULT_MODEL;
   try {
     const saved = localStorage.getItem(MODEL_KEY);
-    if (valid(saved)) choice.value = saved;
+    if (valid(saved)) chosen = saved;
   } catch {}
   // ?model=<id> (from the benchmark page) only picks the model; nothing is loaded or downloaded.
   const asked = new URLSearchParams(location.search).get('model');
   if (valid(asked)) {
-    choice.value = asked;
+    chosen = asked;
     try { localStorage.setItem(MODEL_KEY, asked); } catch {}
   }
-  choice.onchange = () => {
+  document.querySelector(`input[name=model][value="${chosen}"]`).checked = true;
+  $('model-cards').addEventListener('change', () => {
     try { localStorage.setItem(MODEL_KEY, currentModel()); } catch {}
     $('model-status').textContent = '';
     $('model-status').classList.remove('error');
     $('model-progress').hidden = true;
     applyModelChoice();
-  };
+  });
   applyModelChoice();
 
   state.gpuOk = await checkWebGPU();
+  state.gpuChecked = true;
   state.gpuBanner = !$('gpu-banner').hidden;
   if (navigator.storage?.persist) navigator.storage.persist().catch(() => {});
   applyModelChoice();
+}
+
+// Closes a model's worker and removes its files from Cache Storage.
+async function forgetModel(model) {
+  if (isPageModel(model)) {
+    state.pageClients[model]?.close();
+    delete state.pageClients[model];
+  } else {
+    state.client?.close();
+    state.client = null;
+  }
+  await deleteModelCache(model);
+  state.cached[model] = false;
+}
+
+// One radio card per model in the catalog: name, use, download size, cache
+// state, hardware and license, so nothing is hidden in a cut-off menu. Built
+// once; renderModelCards() then only refreshes the cache and hardware badges
+// (rebuilding would lose keyboard focus while arrowing through the radios).
+function buildModelCards() {
+  const badge = (text, cls = '') => `<span class="badge ${cls}">${text}</span>`;
+  $('model-cards').innerHTML = MODELS.map((m) => `<label class="model-card">
+      <input type="radio" name="model" value="${m.id}">
+      <span class="mc-head"><b dir="ltr" class="nw">${m.label}</b>${m.recommended ? badge('پیشنهادی', 'rec') : ''}</span>
+      <span class="mc-use">${m.use}</span>
+      <span class="badges">${badge(sizeLabel(m), m.downloadMB >= 200 ? 'warn' : '')}<span class="badge" data-cache hidden></span><span class="badge" data-hw>${hardwareLabel(m)}</span>${badge(licenseLabel(m), m.license.commercial ? '' : 'warn')}</span>
+    </label>`).join('');
+}
+
+function renderModelCards() {
+  for (const card of document.querySelectorAll('.model-card')) {
+    const id = card.querySelector('input').value, m = MODEL_BY_ID[id];
+    const cache = card.querySelector('[data-cache]');
+    const loaded = isLoaded(id), cached = state.cached[id];
+    cache.textContent = loaded ? 'بارگذاری‌شده ✓' : cached ? 'ذخیره‌شده در مرورگر ✓' : 'دانلود نشده';
+    cache.hidden = !loaded && cached === undefined;
+    cache.classList.toggle('ok', loaded || !!cached);
+    const noGpu = m.runtime === 'webgpu' && state.gpuChecked && !state.gpuOk;
+    const hw = card.querySelector('[data-hw]');
+    hw.textContent = noGpu ? 'WebGPU در این مرورگر نیست' : hardwareLabel(m);
+    hw.classList.toggle('error', noGpu);
+  }
+}
+
+function showCacheSummary() {
+  const known = MODELS.filter((m) => state.cached[m.id] !== undefined);
+  const saved = MODELS.filter((m) => state.cached[m.id]);
+  const el = $('cache-summary');
+  if (known.length < MODELS.length) { el.textContent = ''; $('clear-all-cache').hidden = true; return; }
+  const total = saved.reduce((n, m) => n + m.downloadMB, 0);
+  el.textContent = saved.length
+    ? `${fa(saved.length)} مدل در حافظهٔ مرورگر ذخیره شده است (حدود ${fa(total)} مگابایت): ${saved.map((m) => m.short).join('، ')}.`
+    : 'هیچ مدلی در حافظهٔ مرورگر ذخیره نشده است.';
+  $('clear-all-cache').hidden = !saved.length;
+}
+
+// The options in «تنظیمات» that only some models use say which ones, from the catalog.
+function showSettingsNotes() {
+  const caps = MODEL_BY_ID[currentModel()].capabilities;
+  const names = (key) => capable(key).map((m) => m.short).join('، ');
+  $('mode-note').textContent = caps.markdown ? '' : `(فقط مدل ${names('markdown')}؛ این مدل متن ساده می‌دهد)`;
+  $('pdf-width-note').textContent = caps.pdfWidth ? '' : `(فقط مدل ${names('pdfWidth')})`;
 }
 
 async function applyModelChoice() {
@@ -837,12 +881,15 @@ async function applyModelChoice() {
   const koochik = model === 'koochik';
   $('gpu-banner').hidden = !koochik || !state.gpuBanner;
   $('gpu-info').hidden = !koochik || !$('gpu-info').innerHTML;
-  let note = MODEL_NOTES[model];
-  if (koochik && !state.gpuOk) note += ' تا وقتی WebGPU در دسترس نباشد، این مدل اجرا نمی‌شود.';
+  let note = modelNote(model);
+  if (MODEL_BY_ID[model].runtime === 'webgpu' && !state.gpuOk) note += ' تا وقتی WebGPU در دسترس نباشد، این مدل اجرا نمی‌شود.';
   $('model-note').textContent = note;
   showModelState();
+  showSettingsNotes();
   updateButtons();
-  state.cached[model] = await modelIsCached(model);
+  await Promise.all(MODELS.map(async (m) => { state.cached[m.id] = await modelIsCached(m.id); }));
+  renderModelCards();
+  showCacheSummary();
   if (currentModel() === model) updateButtons();
   if (state.cached[model] && currentModel() === model && !modelLoaded()) {
     $('model-note').textContent = note + ' این مدل قبلاً در این مرورگر ذخیره شده و بدون دانلود دوباره بالا می‌آید.';
