@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>OCR فارسی با مدل بینا</title>
-  <meta name="description" content="تبدیل عکس و PDF فارسی به متن، Word و Markdown با مدل‌های Bina 0.4 (Microscopy و Koochik)؛ همه‌چیز روی مرورگر خودتان اجرا می‌شود.">
+  <meta name="description" content="تبدیل عکس و PDF فارسی به متن، Word و Markdown با مدل‌های Bina 0.4 (Microscopy و Koochik) و Ketab OCR؛ همه‌چیز روی مرورگر خودتان اجرا می‌شود.">
   <link rel="icon" href="favicon.png" type="image/png">
   <link rel="apple-touch-icon" href="apple-touch-icon.png">
   <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -37,7 +37,8 @@
       <h1>OCR فارسی</h1>
       <p class="lead">عکس یا PDF فارسی را بدهید و متن را به‌صورت <b>TXT</b>، <b>Word</b> یا <b>Markdown</b> بگیرید.
         تشخیص متن با مدل‌های بینا انجام می‌شود: <a href="https://huggingface.co/Reza2kn/Bina-0.4-Microscopy" target="_blank" rel="noopener" dir="ltr">Bina 0.4 Microscopy</a> (سریع و سبک، پیش‌فرض)
-        و <a href="https://huggingface.co/Reza2kn/Bina-0.4-Koochik" target="_blank" rel="noopener" dir="ltr">Bina 0.4 Koochik</a> (مدل بزرگ).</p>
+        و <a href="https://huggingface.co/Reza2kn/Bina-0.4-Koochik" target="_blank" rel="noopener" dir="ltr">Bina 0.4 Koochik</a> (مدل بزرگ)؛
+        مدل <a href="https://github.com/iw4p/ketab-ocr" target="_blank" rel="noopener" dir="ltr">Ketab OCR</a> (ساختهٔ iw4p، مخصوص کتاب‌های چاپی) هم قابل انتخاب است.</p>
       <p class="privacy">🔒 همه‌چیز روی همین مرورگر و کامپیوتر خودتان اجرا می‌شود؛ هیچ فایلی به سرور فرستاده نمی‌شود.</p>
     </div>
   </section>
@@ -53,6 +54,7 @@
       <label class="model-pick">انتخاب مدل
         <select id="model-choice">
           <option value="microscopy" selected>Bina 0.4 Microscopy — سریع و سبک، بدون کارت گرافیک (پیشنهادی)</option>
+          <option value="ketab">Ketab OCR — مخصوص کتاب‌های چاپی، سبک، بدون کارت گرافیک</option>
           <option value="koochik">Bina 0.4 Koochik — مدل بزرگ، WebGPU، با حالت Markdown</option>
         </select>
       </label>
@@ -168,8 +170,15 @@
             <span class="meta">بر پایهٔ NVIDIA Nemotron-3.5-Parse · مجوز <a href="bina/LICENSE" target="_blank" dir="ltr">OpenMDW-1.1</a> ·
               <a href="https://huggingface.co/Reza2kn/Bina-0.4-Koochik-ONNX-WebGPU-INT4" target="_blank" rel="noopener">نسخهٔ مرورگری</a></span>
           </li>
+          <li>
+            <a href="https://github.com/iw4p/ketab-ocr" target="_blank" rel="noopener" dir="ltr">Ketab OCR</a>
+            <span class="meta">ساختهٔ <a href="https://github.com/iw4p" target="_blank" rel="noopener" dir="ltr">iw4p</a> · مجوز <a href="ketab/LICENSE.txt" target="_blank" dir="ltr">Apache-2.0</a> ·
+              <a href="https://huggingface.co/iw4p/ketab-ocr" target="_blank" rel="noopener">وزن‌های مدل</a> ·
+              <a href="ketab/NOTICE.txt" target="_blank">اطلاعات مجوز</a></span>
+          </li>
         </ul>
-        <p class="meta">هر دو مدل ساختهٔ <a href="https://huggingface.co/Reza2kn" target="_blank" rel="noopener" dir="ltr">Reza2kn</a> هستند و بدون تغییر استفاده می‌شوند.</p>
+        <p class="meta">مدل‌های بینا ساختهٔ <a href="https://huggingface.co/Reza2kn" target="_blank" rel="noopener" dir="ltr">Reza2kn</a> هستند و بدون تغییر استفاده می‌شوند.
+          برای Ketab OCR، پیش‌پردازش و پس‌پردازش کتابخانهٔ پایتونی آن برای مرورگر به JavaScript برگردانده شده است.</p>
       </section>
 
       <section class="foot-col">
@@ -199,7 +208,8 @@
       <p>خروجی‌ها ممکن است خطا داشته باشند؛ متن را پیش از استفاده بازبینی کنید.</p>
       <p class="version" dir="ltr">Farsi OCR v__APP_VERSION__ · build __APP_COMMIT__ · __APP_BUILD_DATE__</p>
       <p class="legal" dir="ltr">Bina 0.4 Microscopy by Reza2kn, licensed under CC BY-NC 4.0 (non-commercial use only).
-        Bina 0.4 Koochik by Reza2kn, Copyright (c) 2026 NVIDIA CORPORATION &amp; AFFILIATES, licensed under OpenMDW-1.1.</p>
+        Bina 0.4 Koochik by Reza2kn, Copyright (c) 2026 NVIDIA CORPORATION &amp; AFFILIATES, licensed under OpenMDW-1.1.
+        Ketab OCR by iw4p (reader, and PaddleOCR PP-OCRv5 line detector), licensed under Apache-2.0.</p>
     </div>
   </footer>
 </body>

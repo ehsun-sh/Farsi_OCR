@@ -7,6 +7,16 @@
 با نسخهٔ مرورگری [`Reza2kn/Bina-0.4-Microscopy-ONNX`](https://huggingface.co/Reza2kn/Bina-0.4-Microscopy-ONNX) (مجوز CC BY-NC 4.0، فقط غیرتجاری).
 مدل بزرگ‌تر **[Bina 0.4 Koochik](https://huggingface.co/Reza2kn/Bina-0.4-Koochik)** هم در صفحه قابل انتخاب است،
 با نسخهٔ مرورگری آن: [`Reza2kn/Bina-0.4-Koochik-ONNX-WebGPU-INT4`](https://huggingface.co/Reza2kn/Bina-0.4-Koochik-ONNX-WebGPU-INT4) (WebGPU).
+مدل سوم **[Ketab OCR](https://github.com/iw4p/ketab-ocr)** ساختهٔ [iw4p](https://github.com/iw4p) است، مخصوص کتاب‌های چاپی
+(تشخیص خط PaddleOCR PP-OCRv5 + خوانندهٔ CTC با ۵٫۶ میلیون پارامتر، حدود ۲۸ مگابایت، روی CPU؛ وزن‌ها: [`iw4p/ketab-ocr`](https://huggingface.co/iw4p/ketab-ocr)، مجوز Apache-2.0).
+
+### Ketab OCR در سایت و برنامه
+
+- **سایت:** دو فایل مدل (`book/lines.onnx` و `models/v8.onnx`) هنگام build از revision ثابت `56b63168` با بررسی SHA-256 در `dist/ketab/` کپی می‌شوند و با ONNX Runtime Web (WASM) روی CPU اجرا می‌شوند.
+  کتابخانهٔ Ketab پایتونی است؛ پیش‌پردازش و پس‌پردازش آن (برش و مقیاس خط، رمزگشایی CTC، ترتیب راست‌به‌چپ bidi، جعبه‌های DBNet و قواعد ترتیب خواندن) در `src/ketab-core.js` به JavaScript برگردانده شده
+  و با خروجی خود بستهٔ پایتونی آزموده می‌شود (`npm test`). مدل‌های چیدمان، بیت و انگلیسی Ketab در سایت استفاده نمی‌شوند (مدل چیدمان ۱۷۲ مگابایت است)، پس ترتیب خواندن سایت نسخهٔ ساده‌تری از قواعد Ketab است:
+  دو صفحهٔ کنار هم، ستون‌ها از راست، دو مصراع هر بیت در یک خط (با Tab)، و حذف شمارهٔ صفحه.
+- **برنامهٔ کامپیوتر:** خود بستهٔ `ketab-ocr` (نسخهٔ 1.3.0) با همهٔ مدل‌هایش اجرا می‌شود (حدود ۲۱۵ مگابایت، با مدل چیدمان)، پس سرصفحه، شمارهٔ صفحه، پانویس، شعر و ترتیب خواندن مثل خود Ketab است.
 
 ## چطور کار می‌کند؟
 
@@ -35,16 +45,16 @@ npm run dev          # build + سرور محلی روی http://127.0.0.1:8788
 
 ## برنامهٔ کامپیوتر (Windows، macOS، Linux)
 
-برنامهٔ کامپیوتر هر دو مدل را مستقیم با **ONNX Runtime** اجرا می‌کند. مدل پیش‌فرض **Bina 0.4 Microscopy** است (حدود ۱۵ مگابایت، روی CPU، هر صفحه معمولاً یکی دو ثانیه؛ مجوز CC BY-NC 4.0، فقط غیرتجاری). مدل **Bina 0.4 Koochik** هم از منوی «مدل» قابل انتخاب است (روی CPU و به‌صورت آزمایشی روی کارت گرافیک NVIDIA با CUDA؛ روی یک لپ‌تاپ با RTX 5070، سه خط متن با CPU در حدود ۷ ثانیه خوانده شد).
+برنامهٔ کامپیوتر هر سه مدل را مستقیم با **ONNX Runtime** اجرا می‌کند. مدل پیش‌فرض **Bina 0.4 Microscopy** است (حدود ۱۵ مگابایت، روی CPU، هر صفحه معمولاً یکی دو ثانیه؛ مجوز CC BY-NC 4.0، فقط غیرتجاری). مدل **Ketab OCR** (برای کتاب‌های چاپی، روی CPU؛ مجوز Apache-2.0) و مدل **Bina 0.4 Koochik** هم از منوی «مدل» قابل انتخاب‌اند (روی CPU و به‌صورت آزمایشی روی کارت گرافیک NVIDIA با CUDA؛ روی یک لپ‌تاپ با RTX 5070، سه خط متن با CPU در حدود ۷ ثانیه خوانده شد).
 
 - دانلود از [Releases](https://github.com/ehsun-sh/Farsi_OCR/releases/latest)؛ نصب لازم ندارد:
   - Windows 10/11: `FarsiOCR-Windows.zip` را باز کنید و `FarsiOCR.exe` را اجرا کنید.
   - macOS 14+ (Apple Silicon): `FarsiOCR-macOS.zip` را باز کنید و `FarsiOCR.app` را بار اول با راست‌کلیک ← Open باز کنید (برنامه امضای اپل ندارد).
   - Linux x86-64: `tar -xzf FarsiOCR-Linux.tar.gz && ./FarsiOCR/FarsiOCR`
-- بار اول، مدل انتخاب‌شده دانلود می‌شود: [Bina-0.4-Microscopy](https://huggingface.co/Reza2kn/Bina-0.4-Microscopy) (وزن‌ها و کد اجرای خود مدل، `microscopy.py`، بدون تغییر) یا [Bina-0.4-Koochik-ONNX-INT4](https://huggingface.co/Reza2kn/Bina-0.4-Koochik-ONNX-INT4) (حدود ۷۴۰ مگابایت)، هر دو با نسخهٔ ثابت و بررسی هش، از Hugging Face در `%LOCALAPPDATA%\FarsiOCR` (ویندوز)، `~/Library/Application Support/FarsiOCR` (مک) یا `~/.local/share/FarsiOCR` (لینوکس) دانلود می‌شود.
+- بار اول، مدل انتخاب‌شده دانلود می‌شود: [Bina-0.4-Microscopy](https://huggingface.co/Reza2kn/Bina-0.4-Microscopy) (وزن‌ها و کد اجرای خود مدل، `microscopy.py`، بدون تغییر) یا [Ketab OCR](https://huggingface.co/iw4p/ketab-ocr) (حدود ۲۱۵ مگابایت) یا [Bina-0.4-Koochik-ONNX-INT4](https://huggingface.co/Reza2kn/Bina-0.4-Koochik-ONNX-INT4) (حدود ۷۴۰ مگابایت)، همه با نسخهٔ ثابت و بررسی هش، از Hugging Face در `%LOCALAPPDATA%\FarsiOCR` (ویندوز)، `~/Library/Application Support/FarsiOCR` (مک) یا `~/.local/share/FarsiOCR` (لینوکس) دانلود می‌شود.
 - (فقط ویندوز) اجرا روی کارت NVIDIA فعلاً آزمایشی است و در تست ما از CPU کندتر بود. دکمهٔ «دانلود CUDA» کتابخانه‌های CUDA 13 و cuDNN 9 (حدود ۱٫۱ گیگابایت) را یک بار از بسته‌های رسمی NVIDIA در PyPI می‌گیرد. درایور NVIDIA باید به‌روز باشد (سری ۵۸۰ یا جدیدتر). اگر کارت گرافیک راه نیفتد، برنامه خودکار با CPU کار می‌کند.
 - ورودی: عکس (PNG، JPG، WebP، TIFF…) و PDF. خروجی: Word، TXT و Markdown؛ مثل نسخهٔ وب.
-- حالت خط فرمان هم دارد: `FarsiOCR.exe --ocr scan.pdf --out scan.docx --log run.log` (با `--model koochik --device cpu` برای مدل بزرگ)
+- حالت خط فرمان هم دارد: `FarsiOCR.exe --ocr scan.pdf --out scan.docx --log run.log` (با `--model ketab` برای Ketab OCR، یا `--model koochik --device cpu` برای مدل بزرگ)
 
 کد در پوشهٔ `desktop/` است (Python + PySide6). پیش‌پردازش تصویر (`preprocess.py`) پورت دقیق `preprocess.js` مدل است و خروجی‌اش با نسخهٔ وب بیت‌به‌بیت یکی است. هر سه نسخه را GitHub Actions (`.github/workflows/desktop.yml`) با PyInstaller می‌سازد و در Releases می‌گذارد. اجرای از روی کد:
 
@@ -90,7 +100,11 @@ src/                 کد برنامه (HTML/CSS/JS بدون فریم‌ورک)
   app.js             رابط کاربری، خواندن PDF/عکس، صف پردازش
   bina-client.js     ارتباط با worker مدل و worker چیدمان
   exporters.js       ساخت TXT / Markdown / Word
-  config.js          revision ثابت مدل
+  config.js          revision ثابت مدل‌ها
+  ketab-core.js      پورت JavaScript پیش‌پردازش و پس‌پردازش Ketab OCR (بدون ONNX Runtime، قابل تست در Node)
+  ketab-runner.js    اجرای Ketab OCR روی یک صفحه (تشخیص خط ← خواندن ← ترتیب خواندن)
+  ketab-worker.js    worker مرورگر برای Ketab OCR
+scripts/test-ketab.mjs  تست ketab-core.js با خروجی‌های بستهٔ پایتونی ketab-ocr (npm test)
 scripts/build.mjs    ساخت dist/ (کپی pdf.js و docx، دانلود و وصلهٔ فایل‌های اجرای بینا)
 scripts/worker-prelude.js  کش‌کردن فایل‌های مدل و گزارش پیشرفت دانلود داخل worker
 worker/              Cloudflare Worker: سرو dist/ و پراکسی /hf/ برای فایل‌های مدل
@@ -108,6 +122,9 @@ wrangler.jsonc       تنظیمات Worker
   وزن‌ها و کد اجرای مدل تحت **OpenMDW-1.1** منتشر شده‌اند — Copyright (c) 2026 NVIDIA CORPORATION & AFFILIATES.
   OpenMDW-1.1 استفاده، تغییر و توزیع (حتی تجاری) را آزاد می‌گذارد، به این شرط که در هر توزیع متن مجوز و اطلاعیه‌های حق نشر حفظ شوند؛
   هیچ محدودیتی روی خروجی‌های مدل (متن‌های OCR شده) نمی‌گذارد. این پروژه متن مجوز را در `dist/bina/LICENSE` منتشر می‌کند و در پانویس سایت به آن لینک می‌دهد.
+- **مدل Ketab OCR:** [ketab-ocr](https://github.com/iw4p/ketab-ocr) از iw4p، کد و وزن‌ها تحت مجوز **Apache-2.0** (متن مجوز در `dist/ketab/LICENSE.txt` و اطلاعیه در `dist/ketab/NOTICE.txt`).
+  تشخیص خط با PaddleOCR PP-OCRv5 mobile (Apache-2.0). فایل‌های [iw4p/ketab-ocr](https://huggingface.co/iw4p/ketab-ocr) (revision `56b63168`) بدون تغییر استفاده می‌شوند؛
+  پیش‌پردازش و پس‌پردازش کتابخانهٔ آن برای سایت به JavaScript برگردانده شده و برنامهٔ کامپیوتر خود کتابخانه را بدون تغییر اجرا می‌کند.
 - **ONNX Runtime Web** (سفارشی‌شدهٔ بینا، MIT)، **@huggingface/tokenizers** (Apache-2.0)، **fast-png** (MIT): مجوزها همراه فایل‌های اجرا در `dist/bina/` منتشر می‌شوند.
 - **pdf.js** (Apache-2.0) و **docx** (MIT): مجوزها در `dist/vendor/`.
 - دقت گزارش‌شدهٔ مدل مربوط به مجموعهٔ ارزیابی خود سازنده است و برای هر ورودی تضمین نمی‌شود؛ متن خروجی را پیش از استفاده بازبینی کنید.

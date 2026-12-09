@@ -1,0 +1,18 @@
+Ketab OCR by iw4p
+Code: https://github.com/iw4p/ketab-ocr
+Models: https://huggingface.co/iw4p/ketab-ocr (revision 56b6316847cb2594c9be07677fb039246844dbb7)
+
+Licensed under the Apache License, Version 2.0 (code and models); see LICENSE.txt
+in this folder or https://www.apache.org/licenses/LICENSE-2.0
+
+Files used by Farsi OCR, redistributed unmodified in ketab/56b63168/:
+  models/v8.onnx   Ketab OCR line reader (CNN + transformer, CTC), Apache-2.0
+  book/lines.onnx  PaddleOCR PP-OCRv5 mobile text line detector
+                   (PaddlePaddle/PP-OCRv5_mobile_det_onnx), Apache-2.0
+
+Changes: the pre- and post-processing of the ketab-ocr Python package (line
+cropping, image scaling, CTC decoding, bidi reading order, DBNet boxes and the
+page reading-order rules) were ported to JavaScript (src/ketab-core.js) and to
+the desktop app, which runs the ketab-ocr package itself. The browser version
+does not use Ketab's layout, couplet and English models, so its reading order
+is a simpler subset of the package's.

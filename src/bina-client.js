@@ -110,10 +110,11 @@ export class LayoutClient {
   }
 }
 
-// Talks to microscopy-worker.js (Bina 0.4 Microscopy on the CPU).
-export class MicroscopyClient {
-  constructor({onDownload = () => {}} = {}) {
-    this.worker = new Worker(new URL('./microscopy-worker.js', import.meta.url), {type: 'module'});
+// Talks to a worker that reads whole pages on the CPU: microscopy-worker.js
+// (Bina 0.4 Microscopy) or ketab-worker.js (Ketab OCR).
+export class PageModelClient {
+  constructor({worker, onDownload = () => {}}) {
+    this.worker = new Worker(new URL(worker, import.meta.url), {type: 'module'});
     this.pending = new Map();
     this.nextId = 0;
     this.onDownload = onDownload;
@@ -140,8 +141,9 @@ export class MicroscopyClient {
     });
   }
 
-  initialize({base, reader, cacheName}) {
-    return this.request({type: 'initialize', base, reader, cacheName});
+  // {base, reader, cacheName, ...}: passed on to the worker
+  initialize(options) {
+    return this.request({type: 'initialize', ...options});
   }
 
   // imageData: canvas ImageData (RGBA)

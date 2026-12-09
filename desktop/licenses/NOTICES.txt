@@ -18,6 +18,14 @@ Copyright (c) 2026 NVIDIA CORPORATION & AFFILIATES. Licensed under OpenMDW-1.1
 Hugging Face on first run together with their LICENSE file; they are not part of
 this program's download.
 
+Ketab OCR by iw4p (https://github.com/iw4p/ketab-ocr), code and models licensed
+under Apache-2.0 (full text in ketab-ocr-Apache-2.0-LICENSE.txt). The ketab-ocr
+Python package (1.3.0) is bundled unmodified; its models (reader v8, layout,
+couplets, English reader, and the PaddleOCR PP-OCRv5 mobile line detector,
+Apache-2.0) are downloaded unmodified from https://huggingface.co/iw4p/ketab-ocr
+on first use, at a pinned revision checked by hash; they are not part of this
+program's download.
+
 The image preprocessing (farsi_ocr/preprocess.py), page layout
 (farsi_ocr/layout.py) and decoding policy (farsi_ocr/engine.py) are ports of the
 model's reference runtime (preprocess.js, layout_regions.py, bina_portable.py,
@@ -26,7 +34,8 @@ onnx_gpu_worker.py, portable_route.py), also OpenMDW-1.1.
 Libraries
 ---------
 ONNX Runtime (MIT, Microsoft), NumPy (BSD-3-Clause), OpenCV (Apache-2.0), RapidFuzz (MIT), Hugging Face tokenizers
-(Apache-2.0), Pillow (MIT-CMU), pypdfium2 (Apache-2.0 / BSD-3-Clause) with PDFium
+(Apache-2.0), ketab-ocr (Apache-2.0), pikepdf (MPL-2.0) with QPDF (Apache-2.0), fontTools (MIT),
+pyclipper (MIT) with Clipper (Boost Software License), Pillow (MIT-CMU), pypdfium2 (Apache-2.0 / BSD-3-Clause) with PDFium
 (BSD-3-Clause / Apache-2.0), python-docx (MIT), Qt for Python / PySide6 (LGPL-3.0),
 Vazirmatn font by Saber Rastikerdar (SIL Open Font License 1.1, see
 Vazirmatn-OFL.txt). License files of the bundled Python packages are in the

@@ -1,6 +1,7 @@
 import {APPROX_DOWNLOAD_MB, BINA_CACHE_NAME, BINA_CANDIDATE_SHA256, BINA_SOURCE_STEP, PROMPTS,
-  MICRO_BASE, MICRO_CACHE_NAME, MICRO_DOWNLOAD_MB, MICRO_READER} from './config.js';
-import {BinaClient, LayoutClient, MicroscopyClient, modelResolveBase} from './bina-client.js';
+  MICRO_BASE, MICRO_CACHE_NAME, MICRO_DOWNLOAD_MB, MICRO_READER,
+  KETAB_BASE, KETAB_CACHE_NAME, KETAB_DOWNLOAD_MB, KETAB_LINES, KETAB_READER} from './config.js';
+import {BinaClient, LayoutClient, PageModelClient, modelResolveBase} from './bina-client.js';
 import {baseName, toDocx, toMarkdown, toText} from './exporters.js';
 
 const $ = (id) => document.getElementById(id);
@@ -12,8 +13,8 @@ const MAX_IMAGE_WIDTH = 1600; // wider images are slow and the model shrinks the
 const state = {
   client: null,        // BinaClient (Koochik) once loaded
   loading: null,       // Promise while Koochik loads
-  micro: null,         // MicroscopyClient once loaded
-  microLoading: null,  // Promise while Microscopy loads
+  pageClients: {},     // PageModelClient per page model ('microscopy', 'ketab') once loaded
+  pageLoading: {},     // Promise per page model while it loads
   layout: null,
   files: [],           // {id, file, isPdf, pageCount, status}
   docs: [],            // results, see exporters.js
@@ -23,16 +24,31 @@ const state = {
   gpuBanner: false,    // the WebGPU check found a problem worth showing (Koochik only)
 };
 
-// Which model runs: 'microscopy' (default, small, CPU) or 'koochik' (large, WebGPU).
+// Which model runs: 'microscopy' (default, small, CPU), 'ketab' (Ketab OCR, small, CPU)
+// or 'koochik' (large, WebGPU). Microscopy and Ketab read whole pages in a CPU worker.
 const MODEL_KEY = 'farsi-ocr:model';
 const currentModel = () => $('model-choice').value;
+const PAGE_MODELS = {
+  microscopy: {
+    worker: './microscopy-worker.js', downloadMB: MICRO_DOWNLOAD_MB, cacheName: MICRO_CACHE_NAME, marker: MICRO_READER,
+    init: {base: MICRO_BASE, reader: MICRO_READER, cacheName: MICRO_CACHE_NAME},
+    rateKey: 'farsi-ocr:sec-per-page-microscopy',
+  },
+  ketab: {
+    worker: './ketab-worker.js', downloadMB: KETAB_DOWNLOAD_MB, cacheName: KETAB_CACHE_NAME, marker: KETAB_READER,
+    init: {base: KETAB_BASE, reader: KETAB_READER, lines: KETAB_LINES, cacheName: KETAB_CACHE_NAME},
+    rateKey: 'farsi-ocr:sec-per-page-ketab',
+  },
+};
+const isPageModel = (model) => model in PAGE_MODELS;
 const MODEL_NOTES = {
   microscopy: `مدل سبک بینا (Microscopy): بار اول حدود ${fa(MICRO_DOWNLOAD_MB)} مگابایت دانلود می‌شود و روی CPU همین مرورگر اجرا می‌شود؛ کارت گرافیک لازم نیست. هر صفحه معمولاً چند ثانیه طول می‌کشد.`,
+  ketab: `مدل Ketab OCR (ساختهٔ iw4p، مخصوص کتاب‌های چاپی): بار اول حدود ${fa(KETAB_DOWNLOAD_MB)} مگابایت دانلود می‌شود و روی CPU همین مرورگر اجرا می‌شود؛ کارت گرافیک لازم نیست. متن را همان‌طور که چاپ شده می‌خواند (با نیم‌فاصله و اعراب) و بیت‌های شعر را دو مصراع در یک خط می‌گذارد.`,
   koochik: `مدل بزرگ بینا (Koochik): بار اول حدود ${fa(APPROX_DOWNLOAD_MB)} مگابایت از Hugging Face دانلود می‌شود و به WebGPU (کارت گرافیک) نیاز دارد. کندتر است ولی حالت Markdown (عنوان و جدول) هم دارد.`,
 };
-const modelLoaded = () => currentModel() === 'microscopy' ? !!state.micro : !!state.client;
-const modelBusy = () => !!(state.loading || state.microLoading);
-const modelUsable = () => currentModel() === 'microscopy' || state.gpuOk;
+const modelLoaded = () => isPageModel(currentModel()) ? !!state.pageClients[currentModel()] : !!state.client;
+const modelBusy = () => !!(state.loading || Object.values(state.pageLoading).some(Boolean));
+const modelUsable = () => isPageModel(currentModel()) || state.gpuOk;
 
 // ---------------------------------------------------------------------------
 // WebGPU check
@@ -95,7 +111,7 @@ function showGpuInfo(adapter) {
 }
 
 async function modelIsCached(model) {
-  const [name, file] = model === 'microscopy' ? [MICRO_CACHE_NAME, MICRO_READER] : [BINA_CACHE_NAME, 'decoder.int4.onnx.data'];
+  const [name, file] = isPageModel(model) ? [PAGE_MODELS[model].cacheName, PAGE_MODELS[model].marker] : [BINA_CACHE_NAME, 'decoder.int4.onnx.data'];
   try {
     if (!(await caches.has(name))) return false;
     const keys = await (await caches.open(name)).keys();
@@ -121,12 +137,13 @@ const STAGES = {
 };
 
 function loadModel() {
-  return currentModel() === 'microscopy' ? loadMicroscopy() : loadKoochik();
+  return isPageModel(currentModel()) ? loadPageModel(currentModel()) : loadKoochik();
 }
 
-function loadMicroscopy() {
-  if (state.micro) return Promise.resolve(state.micro);
-  if (state.microLoading) return state.microLoading;
+function loadPageModel(model) {
+  const spec = PAGE_MODELS[model];
+  if (state.pageClients[model]) return Promise.resolve(state.pageClients[model]);
+  if (state.pageLoading[model]) return state.pageLoading[model];
   const status = $('model-status'), bar = $('model-progress');
   status.classList.remove('error');
   $('clear-cache').disabled = true;
@@ -134,17 +151,18 @@ function loadMicroscopy() {
   status.textContent = 'در حال آماده‌سازی…';
   setBar(bar, null);
   const downloads = new Map();
-  const client = new MicroscopyClient({
+  const client = new PageModelClient({
+    worker: spec.worker,
     onDownload: (m) => {
       downloads.set(m.url, m);
       let loaded = 0, total = 0, cached = true;
       for (const d of downloads.values()) { loaded += d.loaded; total += d.total || d.loaded; cached &&= d.cached; }
-      setBar(bar, loaded / Math.max(total, MICRO_DOWNLOAD_MB * 1e6));
-      status.textContent = cached ? 'خواندن مدل از حافظهٔ مرورگر…' : `دانلود مدل: ${mb(loaded)} از حدود ${fa(MICRO_DOWNLOAD_MB)} مگابایت`;
+      setBar(bar, loaded / Math.max(total, spec.downloadMB * 1e6));
+      status.textContent = cached ? 'خواندن مدل از حافظهٔ مرورگر…' : `دانلود مدل: ${mb(loaded)} از حدود ${fa(spec.downloadMB)} مگابایت`;
     },
   });
-  state.microLoading = client.initialize({base: MICRO_BASE, reader: MICRO_READER, cacheName: MICRO_CACHE_NAME}).then((ready) => {
-    state.micro = client;
+  state.pageLoading[model] = client.initialize(spec.init).then((ready) => {
+    state.pageClients[model] = client;
     status.textContent = `مدل آماده است (${(ready.milliseconds / 1000).toFixed(1)} ثانیه). حالا فایل‌ها را اضافه کنید.`;
     bar.hidden = true;
     showModelState();
@@ -157,12 +175,12 @@ function loadMicroscopy() {
     bar.hidden = true;
     throw error;
   }).finally(() => {
-    state.microLoading = null;
+    state.pageLoading[model] = null;
     $('clear-cache').disabled = false;
     updateButtons();
   });
   updateButtons();
-  return state.microLoading;
+  return state.pageLoading[model];
 }
 
 // Chip and button text for the selected model.
@@ -295,8 +313,8 @@ function updateButtons() {
   $('stop').disabled = !state.running;
   $('load-model').disabled = !modelUsable() || modelLoaded() || modelBusy();
   $('model-choice').disabled = state.running || modelBusy();
-  $('mode').disabled = currentModel() === 'microscopy';
-  $('pdf-width').disabled = currentModel() === 'microscopy';
+  $('mode').disabled = isPageModel(currentModel());
+  $('pdf-width').disabled = isPageModel(currentModel());
   $('file-input').disabled = state.running;
 }
 
@@ -356,7 +374,7 @@ async function imageToCanvas(file, maxWidth = Infinity) {
 
 const imageToPng = async (file) => canvasToPng(await imageToCanvas(file, MAX_IMAGE_WIDTH));
 
-// targetWidth in pixels, or {dpi} (Microscopy reads PDFs best at 200 dpi).
+// targetWidth in pixels, or {dpi} (Microscopy and Ketab read PDFs at 200 dpi).
 async function pdfPageToCanvas(pdf, number, targetWidth) {
   const page = await pdf.getPage(number);
   const unit = page.getViewport({scale: 1});
@@ -474,7 +492,7 @@ async function run() {
   const status = $('run-status'), bar = $('run-progress');
   status.classList.remove('error');
   const model = currentModel();
-  const mode = model === 'microscopy' ? 'text' : $('mode').value;
+  const mode = isPageModel(model) ? 'text' : $('mode').value;
   const prompt = PROMPTS[mode];
   const pdfWidth = +$('pdf-width').value;
   const started = performance.now();
@@ -494,8 +512,8 @@ async function run() {
     }
     const totalPages = jobs.reduce((n, j) => n + j.pages.length, 0);
     let donePages = 0;
-    const progress = model === 'microscopy'
-      ? new Progress(totalPages, 'farsi-ocr:sec-per-page-microscopy', 3)
+    const progress = isPageModel(model)
+      ? new Progress(totalPages, PAGE_MODELS[model].rateKey, 3)
       : new Progress(totalPages);
     showEta(progress);
     $('results-card').hidden = false;
@@ -517,7 +535,7 @@ async function run() {
         status.textContent = `${where}: آماده‌سازی تصویر…`;
         setBar(bar, progress.fraction);
 
-        if (model === 'microscopy') {
+        if (isPageModel(model)) {
           const canvas = job.pdf ? await pdfPageToCanvas(job.pdf, number, {dpi: 200}) : await imageToCanvas(job.entry.file);
           progress.addPage([{patches: 1}]);
           progress.currentPatches = 1;
@@ -690,10 +708,11 @@ async function init() {
   document.querySelectorAll('[data-export]').forEach((b) => { b.onclick = () => exportAs(b.dataset.export); });
   $('clear-cache').onclick = async () => {
     if (state.running || modelBusy()) return;
-    if (currentModel() === 'microscopy') {
-      state.micro?.close();
-      state.micro = null;
-      await caches.delete(MICRO_CACHE_NAME).catch(() => {});
+    const model = currentModel();
+    if (isPageModel(model)) {
+      state.pageClients[model]?.close();
+      delete state.pageClients[model];
+      await caches.delete(PAGE_MODELS[model].cacheName).catch(() => {});
     } else {
       state.client?.close();
       state.client = null;
@@ -705,7 +724,10 @@ async function init() {
   };
 
   const choice = $('model-choice');
-  try { if (localStorage.getItem(MODEL_KEY) === 'koochik') choice.value = 'koochik'; } catch {}
+  try {
+    const saved = localStorage.getItem(MODEL_KEY);
+    if ([...choice.options].some((o) => o.value === saved)) choice.value = saved;
+  } catch {}
   choice.onchange = () => {
     try { localStorage.setItem(MODEL_KEY, currentModel()); } catch {}
     $('model-status').textContent = '';

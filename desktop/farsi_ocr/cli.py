@@ -1,7 +1,7 @@
 """Command-line mode (also used for testing the Windows build).
 
   FarsiOCR.exe --check report.txt
-  FarsiOCR.exe --ocr scan.pdf photo.jpg --out result.docx [--model microscopy|koochik]
+  FarsiOCR.exe --ocr scan.pdf photo.jpg --out result.docx [--model microscopy|ketab|koochik]
                [--device cpu|cuda|auto] [--mode text|markdown] [--pages 1-3] [--download] [--log run.log]
   (--device and --mode apply to the Koochik model only.)
 """
@@ -31,6 +31,16 @@ def check(report):
         import numpy, tokenizers, PIL, pypdfium2, docx, cv2, rapidfuzz  # noqa: F401
         lines.append(f'opencv {cv2.__version__} rapidfuzz {rapidfuzz.__version__}')
         from . import micro  # noqa: F401
+        import ketab_ocr
+        from ketab_ocr.book import analyze, convert  # noqa: F401
+        from . import ketab
+        lines.append(f'ketab-ocr {ketab_ocr.__version__}')
+        from ketab_ocr.book.page import Line, Page
+        from ketab_ocr.book.roles import Role
+        sample = Page('p', 100, 100, [Line((0, 0, 1, 1), 'سر', 'سر', Role.HEADER), Line((0, 0, 1, 1), 'الف', 'فلا'),
+                                      Line((0, 0, 1, 1), 'ب', 'ب', Role.POETRY, True), Line((0, 0, 1, 1), 'پ', 'پ', Role.POETRY)],
+                      [0, 1, 2, 3], [(2, 3)], [])
+        assert ketab.page_text(sample) == 'الف\n\nب\tپ', ketab.page_text(sample)
         from PySide6 import __version__ as qt
         lines.append(f'numpy {numpy.__version__} tokenizers {tokenizers.__version__} pillow {PIL.__version__} pyside6 {qt}')
         from . import engine, layout, preprocess  # noqa: F401
@@ -41,7 +51,7 @@ def check(report):
         pre = preprocess.process_pixels(rgb, {'image_mean': [.5] * 3, 'image_std': [.5] * 3})
         lines.append(f"preprocess grid {pre['rows']}x{pre['cols']}")
         lines.append(f'nvidia driver {downloads.has_nvidia_gpu()} model_ready {downloads.model_ready()} '
-                     f'micro_ready {downloads.micro_ready()} cuda_ready {downloads.cuda_ready()}')
+                     f'micro_ready {downloads.micro_ready()} ketab_ready {downloads.ketab_ready()} cuda_ready {downloads.cuda_ready()}')
         lines.append('OK')
         code = 0
     except Exception as error:
@@ -57,7 +67,7 @@ def main(argv):
     p = argparse.ArgumentParser(prog='FarsiOCR')
     p.add_argument('--check')
     p.add_argument('--ocr', nargs='+')
-    p.add_argument('--model', default='microscopy', choices=['microscopy', 'koochik'])
+    p.add_argument('--model', default='microscopy', choices=['microscopy', 'ketab', 'koochik'])
     p.add_argument('--out')
     p.add_argument('--device', default='cpu', choices=['auto', 'cpu', 'cuda'])
     p.add_argument('--mode', default='text', choices=['text', 'markdown'])
@@ -69,9 +79,9 @@ def main(argv):
     if a.check:
         return check(a.check)
     log = _writer(a.log)
-    if a.model == 'microscopy':
+    if a.model in ('microscopy', 'ketab'):
         try:
-            return run_micro(a, log)
+            return run_page_model(a, log)
         except Exception:
             import traceback
             log('FAILED\n' + traceback.format_exc())
@@ -116,15 +126,22 @@ def main(argv):
     return write_output(a, docs, log, tick, engine.device)
 
 
-def run_micro(a, log):
-    if a.download or not downloads.micro_ready():
-        log('checking/downloading the Microscopy model')
-        downloads.download_micro(lambda done, total: done == total and log(f'download/verify {done / 1e6:.1f} MB'))
+def run_page_model(a, log):
+    """Bina 0.4 Microscopy or Ketab OCR: whole pages on the CPU."""
+    ready, download = {'microscopy': (downloads.micro_ready, downloads.download_micro),
+                       'ketab': (downloads.ketab_ready, downloads.download_ketab)}[a.model]
+    if a.download or not ready():
+        log(f'checking/downloading the {a.model} model')
+        download(lambda done, total: done == total and log(f'download/verify {done / 1e6:.1f} MB'))
     from .documents import Document
-    from .micro import MicroEngine
     tick = time.monotonic()
-    engine = MicroEngine(log=log)
-    log(f'microscopy ready in {time.monotonic() - tick:.1f}s')
+    if a.model == 'ketab':
+        from .ketab import KetabEngine
+        engine = KetabEngine(log=log)
+    else:
+        from .micro import MicroEngine
+        engine = MicroEngine(log=log)
+    log(f'{a.model} ready in {time.monotonic() - tick:.1f}s')
     docs = []
     for path in a.ocr or []:
         doc = Document(path)

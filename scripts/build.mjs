@@ -2,7 +2,9 @@
 //
 // 1. Copies our own app (src/) into dist/.
 // 2. Copies pdf.js and docx from node_modules into dist/vendor/.
-// 3. Downloads the small browser runtime files of the Bina model from Hugging Face
+// 3. Downloads Bina 0.4 Microscopy and Ketab OCR (small ONNX models, pinned revisions, hash-checked)
+//    into dist/microscopy/ and dist/ketab/.
+// 4. Downloads the small browser runtime files of the Bina model from Hugging Face
 //    (pinned to one revision, checked by SHA-256), patches the worker so that it
 //    can be hosted on Cloudflare Pages, and writes them into dist/bina/.
 //
@@ -75,6 +77,18 @@ license (CC BY-NC 4.0): https://creativecommons.org/licenses/by-nc/4.0/
 Non-commercial use only. The files in this folder are redistributed unmodified.
 Farsi OCR is a free, non-commercial site.
 `;
+
+// Ketab OCR (iw4p, Apache-2.0): line detector and reader, copied unmodified into
+// dist/ketab/<revision>/ (Ketab's LICENSE and NOTICE live in src/ketab/).
+// Keep in sync with src/config.js.
+const KETAB_REPO = 'iw4p/ketab-ocr';
+const KETAB_REVISION = '56b6316847cb2594c9be07677fb039246844dbb7';
+const KETAB_RESOLVE = `https://huggingface.co/${KETAB_REPO}/resolve/${KETAB_REVISION}/`;
+const KETAB_FILES = {
+  'README.md': 'git:4e5833892985ef7fbac4132d4d85a1f258de0d1e',
+  'book/lines.onnx': '6e58ad7b36ebe196f8dfabc26bb5a47e2dde247d8aba0c084149a00ef67af85e',
+  'models/v8.onnx': '7ed63e8285d0fb311de0803cbcb6275e6320f659362fcd9e37d34ccc599ad3c1',
+};
 
 const sha256 = (buf) => createHash('sha256').update(buf).digest('hex');
 const gitBlobSha1 = (buf) => createHash('sha1').update(`blob ${buf.length}\0`).update(buf).digest('hex');
@@ -152,6 +166,11 @@ for (const [path, hash] of Object.entries(MICRO_FILES)) {
   console.log('microscopy/' + path);
 }
 await put(`microscopy/${MICRO_REVISION.slice(0, 8)}/NOTICE.txt`, MICRO_NOTICE);
+
+for (const [path, hash] of Object.entries(KETAB_FILES)) {
+  await put(`ketab/${KETAB_REVISION.slice(0, 8)}/${path}`, await download(path, hash, KETAB_RESOLVE));
+  console.log('ketab/' + path);
+}
 
 for (const [path, hash] of Object.entries(BINA_FILES)) {
   let buf = await download(path, hash);

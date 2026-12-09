@@ -25,3 +25,14 @@ export const MICRO_BASE = `/microscopy/${MICRO_REVISION.slice(0, 8)}/`;
 export const MICRO_CACHE_NAME = `bina-0.4-microscopy-${MICRO_REVISION.slice(0, 8)}`;
 export const MICRO_READER = 'reader.int8.onnx';
 export const MICRO_DOWNLOAD_MB = 15;
+
+// Ketab OCR (iw4p, Apache-2.0): PP-OCRv5 line detector + Ketab's CTC line
+// reader (v8), on the CPU with ONNX Runtime Web (WASM). The two model files
+// are copied at build time from this pinned revision into dist/ketab/<revision>/.
+export const KETAB_REPO = 'iw4p/ketab-ocr';
+export const KETAB_REVISION = '56b6316847cb2594c9be07677fb039246844dbb7';
+export const KETAB_BASE = `/ketab/${KETAB_REVISION.slice(0, 8)}/`;
+export const KETAB_CACHE_NAME = `ketab-ocr-${KETAB_REVISION.slice(0, 8)}`;
+export const KETAB_READER = 'models/v8.onnx';
+export const KETAB_LINES = 'book/lines.onnx';
+export const KETAB_DOWNLOAD_MB = 28;

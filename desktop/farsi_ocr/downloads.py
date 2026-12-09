@@ -1,4 +1,4 @@
-"""Downloads the Bina models and (optionally) NVIDIA's CUDA libraries, with resume and hash checks."""
+"""Downloads the OCR models (Bina, Ketab OCR) and (optionally) NVIDIA's CUDA libraries, with resume and hash checks."""
 import hashlib
 import os
 import pathlib
@@ -45,6 +45,22 @@ MICRO_FILES = [
 ]
 MICRO_BYTES = sum(size for _, size, _ in MICRO_FILES)
 
+# Ketab OCR (iw4p, Apache-2.0): line finder, layout regions, reader (v8), couplets and an English line reader,
+# run by the ketab-ocr package (pinned in requirements.txt) from these files, laid out as in the model repo.
+KETAB_REPO = 'iw4p/ketab-ocr'
+KETAB_REVISION = '56b6316847cb2594c9be07677fb039246844dbb7'
+KETAB_URL = f'https://huggingface.co/{KETAB_REPO}/resolve/{KETAB_REVISION}/'
+KETAB_VERSION = 'v8'
+KETAB_FILES = [
+    ('README.md', 7105, '4e5833892985ef7fbac4132d4d85a1f258de0d1e'),
+    ('models/v8.onnx', 23339549, '7ed63e8285d0fb311de0803cbcb6275e6320f659362fcd9e37d34ccc599ad3c1'),
+    ('book/lines.onnx', 4826590, '6e58ad7b36ebe196f8dfabc26bb5a47e2dde247d8aba0c084149a00ef67af85e'),
+    ('book/couplets.onnx', 7651657, 'dde9a28ca81d40702cce02293f76321425727a976eb74cddb74b15693f649139'),
+    ('book/english.onnx', 7851242, '4fe33db7096d5f684c4432f857f395c82a6cdfae783bee493aff207ee1e888fb'),
+    ('book/layout.onnx', 171722087, '64adb853ad237a360abba97dbebd40e57e6074368c1ad6673b11430e9d0a565d'),
+]
+KETAB_BYTES = sum(size for _, size, _ in KETAB_FILES)
+
 # NVIDIA CUDA 13 + cuDNN 9 runtime DLLs for onnxruntime-gpu 1.31 (from NVIDIA's PyPI wheels).
 CUDA_WHEELS = [
     ('nvidia-cuda-runtime', 'https://files.pythonhosted.org/packages/35/99/e07dd9565d2e0317c1a62ff39ae9fc0542c048f74bcfc777c8be97710347/nvidia_cuda_runtime-13.5.37-py3-none-win_amd64.whl', 'f225d3fa5ea6bfbb58fc4979ef72375cbe661d9107f0d8a4ff22cc151525e4a9', 2780254),
@@ -78,6 +94,10 @@ def model_dir():
 
 def micro_dir():
     return data_dir() / 'models' / f'bina-0.4-microscopy-{MICRO_REVISION[:8]}'
+
+
+def ketab_dir():
+    return data_dir() / 'models' / f'ketab-ocr-{KETAB_REVISION[:8]}'
 
 
 def cuda_dir():
@@ -119,6 +139,10 @@ def model_ready(root=None):
 
 def micro_ready(root=None):
     return _ready(pathlib.Path(root or micro_dir()), MICRO_FILES)
+
+
+def ketab_ready(root=None):
+    return _ready(pathlib.Path(root or ketab_dir()), KETAB_FILES)
 
 
 def cuda_ready(root=None):
@@ -181,6 +205,11 @@ def download_model(progress=None, cancel=None, root=None):
 def download_micro(progress=None, cancel=None, root=None):
     """Bina 0.4 Microscopy."""
     return _download_files(MICRO_FILES, MICRO_URL, MICRO_REVISION, pathlib.Path(root or micro_dir()), progress, cancel)
+
+
+def download_ketab(progress=None, cancel=None, root=None):
+    """Ketab OCR."""
+    return _download_files(KETAB_FILES, KETAB_URL, KETAB_REVISION, pathlib.Path(root or ketab_dir()), progress, cancel)
 
 
 def download_cuda(progress=None, cancel=None, root=None):

@@ -22,11 +22,16 @@ BINA_URL = 'https://huggingface.co/Reza2kn/Bina-0.4-Koochik'
 MICRO_URL = 'https://huggingface.co/Reza2kn/Bina-0.4-Microscopy'
 CC_BY_NC_URL = 'https://creativecommons.org/licenses/by-nc/4.0/'
 ONNX_URL = 'https://huggingface.co/Reza2kn/Bina-0.4-Koochik-ONNX-INT4'
+KETAB_URL = 'https://github.com/iw4p/ketab-ocr'
+KETAB_MODELS_URL = 'https://huggingface.co/iw4p/ketab-ocr'
+APACHE_URL = 'https://www.apache.org/licenses/LICENSE-2.0'
 SITE_URL = 'https://farsiocr.pages.dev/'
 REPO_URL = 'https://github.com/ehsun-sh/Farsi_OCR'
 # first-guess speed until this computer has been measured: Koochik in seconds per 16x16 image
-# patch, Microscopy in seconds per page
-DEFAULT_RATE = {'cuda': 1.5 / 1300, 'cpu': 6 / 1300, 'microscopy': 2.0}
+# patch, Microscopy and Ketab OCR in seconds per page
+DEFAULT_RATE = {'cuda': 1.5 / 1300, 'cpu': 6 / 1300, 'microscopy': 2.0, 'ketab': 4.0}
+# Models that read whole pages on the CPU (no Markdown mode, no device choice), and their download names
+PAGE_MODELS = {'microscopy': 'micro', 'ketab': 'ketab'}
 
 
 def fa(n):
@@ -79,6 +84,8 @@ class Worker(QObject):
                 downloads.download_model(lambda d, t: self.download_progress.emit(d // 1024, t // 1024), self.cancel)
             elif what == 'micro':
                 downloads.download_micro(lambda d, t: self.download_progress.emit(d // 1024, t // 1024), self.cancel)
+            elif what == 'ketab':
+                downloads.download_ketab(lambda d, t: self.download_progress.emit(d // 1024, t // 1024), self.cancel)
             else:
                 downloads.download_cuda(lambda d, t: self.download_progress.emit(d // 1024, t // 1024), self.cancel)
             self.finished_download.emit(what)
@@ -89,7 +96,7 @@ class Worker(QObject):
 
     @Slot(str)
     def load_engine(self, device):
-        """device: 'microscopy', or the Koochik device ('cpu' | 'auto')."""
+        """device: 'microscopy', 'ketab', or the Koochik device ('cpu' | 'auto')."""
         try:
             if self.engine is not None and self.engine_device == device:
                 self.model_loaded.emit(self.engine.device, self.engine.fallback_reason or '')
@@ -100,6 +107,9 @@ class Worker(QObject):
             if device == 'microscopy':
                 from .micro import MicroEngine
                 self.engine = MicroEngine(log=self._log)
+            elif device == 'ketab':
+                from .ketab import KetabEngine
+                self.engine = KetabEngine(log=self._log)
             else:
                 from .engine import Engine
                 cuda = str(downloads.cuda_dir()) if downloads.cuda_ready() else None
@@ -127,15 +137,15 @@ class Worker(QObject):
                         raise Cancelled()
                     label = f'{doc.name}' + (f' — صفحهٔ {fa(number)}' if doc.is_pdf or doc.page_count > 1 else '')
                     self.run_progress.emit({'stage': 'render', 'label': label})
-                    if getattr(self.engine, 'name', '') == 'microscopy':
-                        # Microscopy reads whole pages; PDFs at 200 dpi as the model card recommends
+                    if getattr(self.engine, 'name', '') in PAGE_MODELS:
+                        # Microscopy and Ketab OCR read whole pages; PDFs at 200 dpi as their authors recommend
                         rgb = doc.render(number, dpi=200, max_width=None)
                         self.run_progress.emit({'stage': 'page', 'patches': [1], 'total_pages': total_pages, 'label': label})
                         self.run_progress.emit({'stage': 'block', 'index': 0, 'count': 1, 'label': label, 'patches': 1})
                         started = time.monotonic()
                         result = self.engine.page(rgb)
                         self.run_progress.emit({'stage': 'block-done', 'patches': 1,
-                                                'seconds': time.monotonic() - started, 'device': 'microscopy'})
+                                                'seconds': time.monotonic() - started, 'device': self.engine.name})
                         self.page_done.emit(i, number, result['text'])
                         done_pages += 1
                         continue
@@ -304,7 +314,7 @@ class MainWindow(QMainWindow):
         lead = QLabel(
             'عکس یا PDF فارسی را بدهید و متن را به‌صورت <b>TXT</b>، <b>Word</b> یا <b>Markdown</b> بگیرید. '
             f'تشخیص متن با مدل‌های بینا انجام می‌شود: <a href="{MICRO_URL}">Bina 0.4 Microscopy</a> (سریع، پیش‌فرض) '
-            f'و <a href="{BINA_URL}">Bina 0.4 Koochik</a> (مدل بزرگ)؛ '
+            f'و <a href="{BINA_URL}">Bina 0.4 Koochik</a> (مدل بزرگ)، و <a href="{KETAB_URL}">Ketab OCR</a> (مخصوص کتاب‌های چاپی)؛ '
             'همه‌چیز روی همین کامپیوتر اجرا می‌شود و هیچ فایلی جایی فرستاده نمی‌شود.')
         lead.setWordWrap(True)
         lead.setOpenExternalLinks(True)
@@ -317,6 +327,7 @@ class MainWindow(QMainWindow):
         row.addWidget(QLabel('مدل:'))
         self.model_box = QComboBox()
         self.model_box.addItem('Bina 0.4 Microscopy — سریع و سبک (پیشنهادی)', 'microscopy')
+        self.model_box.addItem('Ketab OCR — مخصوص کتاب‌های چاپی (شعر، پانویس، ترتیب خواندن)', 'ketab')
         self.model_box.addItem('Bina 0.4 Koochik — مدل بزرگ، با حالت Markdown', 'koochik')
         self.model_box.setCurrentIndex(max(0, self.model_box.findData(self.settings.value('model', 'microscopy'))))
         self.model_box.currentIndexChanged.connect(self.on_model_changed)
@@ -330,7 +341,7 @@ class MainWindow(QMainWindow):
         row = QHBoxLayout()
         self.btn_model = QPushButton('دانلود مدل')
         self.btn_model.setObjectName('primary')
-        self.btn_model.clicked.connect(lambda: self.start_download('micro' if self.is_micro() else 'model'))
+        self.btn_model.clicked.connect(lambda: self.start_download(PAGE_MODELS.get(self.model_box.currentData(), 'model')))
         self.btn_cuda = QPushButton('دانلود CUDA برای کارت NVIDIA (آزمایشی)')
         self.btn_cuda.clicked.connect(lambda: self.start_download('cuda'))
         self.btn_cancel_dl = QPushButton('توقف دانلود')
@@ -451,6 +462,8 @@ class MainWindow(QMainWindow):
             f'مدل دوم <a href="{BINA_URL}">Bina 0.4 Koochik</a> (ساختهٔ Reza2kn، بر پایهٔ NVIDIA Nemotron-3.5-Parse) '
             f'و نسخهٔ <a href="{ONNX_URL}">ONNX-INT4</a> آن استفاده می‌کند. مدل تحت مجوز OpenMDW-1.1 منتشر شده است '
             '(Copyright © 2026 NVIDIA CORPORATION &amp; AFFILIATES). '
+            f'مدل <a href="{KETAB_URL}">Ketab OCR</a> ساختهٔ iw4p است (کد و <a href="{KETAB_MODELS_URL}">وزن‌ها</a> تحت مجوز '
+            f'<a href="{APACHE_URL}">Apache-2.0</a>؛ تشخیص خط با PaddleOCR PP-OCRv5، Apache-2.0). '
             f'خروجی‌ها ممکن است خطا داشته باشند؛ متن را پیش از استفاده بازبینی کنید. '
             f'<a href="{REPO_URL}">کد برنامه</a> · <a href="{SITE_URL}">نسخهٔ وب</a> · v{__version__}')
         foot.setWordWrap(True)
@@ -460,28 +473,39 @@ class MainWindow(QMainWindow):
         self.update_buttons()
 
     # -- model ------------------------------------------------------------
-    def is_micro(self):
-        return self.model_box.currentData() == 'microscopy'
+    def page_model(self):
+        """'microscopy' or 'ketab' when a whole-page CPU model is selected, else None (Koochik)."""
+        model = self.model_box.currentData()
+        return model if model in PAGE_MODELS else None
 
     def model_ready(self):
-        return downloads.micro_ready() if self.is_micro() else downloads.model_ready()
+        return {'microscopy': downloads.micro_ready, 'ketab': downloads.ketab_ready}.get(
+            self.model_box.currentData(), downloads.model_ready)()
 
     def refresh_model_box(self):
-        micro = self.is_micro()
+        page_model = self.page_model()
         for w in (self.device_label, self.device_box):
-            w.setVisible(not micro)
-        self.mode_box.setEnabled(not micro)
-        self.quality_box.setEnabled(not micro)
-        if micro:
-            ready = downloads.micro_ready()
+            w.setVisible(not page_model)
+        self.mode_box.setEnabled(not page_model)
+        self.quality_box.setEnabled(not page_model)
+        if page_model:
+            name, size, speed = {
+                'microscopy': ('Microscopy', downloads.MICRO_BYTES, 'هر صفحه معمولاً یکی دو ثانیه'),
+                'ketab': ('Ketab OCR', downloads.KETAB_BYTES, 'هر صفحه معمولاً چند ثانیه'),
+            }[page_model]
+            ready = self.model_ready()
             if not ready:
-                text = (f'مدل Microscopy هنوز دانلود نشده است. یک بار حدود <b>{fmt_mb(downloads.MICRO_BYTES)}</b> از Hugging Face '
+                text = (f'مدل {name} هنوز دانلود نشده است. یک بار حدود <b>{fmt_mb(size)}</b> از Hugging Face '
                         'دانلود می‌شود و روی همین کامپیوتر می‌ماند.')
-            elif self.worker.engine_device == 'microscopy':
-                text = '✅ مدل Microscopy آماده است و با <b>CPU</b> اجرا می‌شود (هر صفحه معمولاً یکی دو ثانیه).'
+            elif self.worker.engine_device == page_model:
+                text = f'✅ مدل {name} آماده است و با <b>CPU</b> اجرا می‌شود ({speed}).'
             else:
-                text = 'مدل Microscopy دانلود شده است.'
-            self.model_label.setText(text + '<br><span style="color:#888">این مدل فقط متن ساده می‌دهد؛ برای Markdown با عنوان و جدول، مدل Koochik را انتخاب کنید.</span>')
+                text = f'مدل {name} دانلود شده است.'
+            note = ('این مدل فقط متن ساده می‌دهد؛ برای Markdown با عنوان و جدول، مدل Koochik را انتخاب کنید.'
+                    if page_model == 'microscopy' else
+                    'این مدل برای کتاب‌های چاپی ساخته شده: سرصفحه و شمارهٔ صفحه را کنار می‌گذارد، پانویس‌ها را آخر صفحه می‌آورد '
+                    'و دو مصراع هر بیت را در یک خط (با Tab) می‌گذارد. خروجی متن ساده است.')
+            self.model_label.setText(text + f'<br><span style="color:#888">{note}</span>')
             self.btn_model.setVisible(not ready)
             self.btn_cuda.setVisible(False)
             self.update_buttons()
@@ -493,7 +517,7 @@ class MainWindow(QMainWindow):
         if not ready:
             lines.append(f'مدل هنوز دانلود نشده است. یک بار حدود <b>{fmt_mb(downloads.MODEL_BYTES)}</b> از Hugging Face '
                          'دانلود می‌شود و روی همین کامپیوتر می‌ماند.')
-        elif self.worker.engine_device in (None, 'microscopy'):
+        elif self.worker.engine_device in (None, *PAGE_MODELS):
             lines.append('مدل دانلود شده است.')
         elif self.device == 'cuda':
             lines.append('✅ مدل آماده است و با <b>کارت گرافیک NVIDIA (CUDA)</b> اجرا می‌شود.')
@@ -513,7 +537,7 @@ class MainWindow(QMainWindow):
         self.update_buttons()
 
     def update_buttons(self):
-        downloading = self.busy in ('download-model', 'download-cuda')
+        downloading = (self.busy or '').startswith('download-')
         self.btn_model.setEnabled(self.busy is None)
         self.btn_cuda.setEnabled(self.busy is None)
         self.btn_cancel_dl.setVisible(downloading)
@@ -526,7 +550,7 @@ class MainWindow(QMainWindow):
         self.busy = 'download-' + what
         self.dl_bar.setVisible(True)
         self.dl_bar.setValue(0)
-        self.set_status('در حال دانلود مدل…' if what == 'model' else 'در حال دانلود کتابخانه‌های CUDA…')
+        self.set_status('در حال دانلود کتابخانه‌های CUDA…' if what == 'cuda' else 'در حال دانلود مدل…')
         self.update_buttons()
         self.request_download.emit(what)
 
@@ -556,7 +580,7 @@ class MainWindow(QMainWindow):
         self.settings.setValue('device-v2', self.device_box.currentData())
         if self.device_box.currentData() == 'cuda' and not downloads.cuda_ready():
             self.set_status('برای کارت گرافیک اول «دانلود CUDA» را بزنید؛ تا آن موقع برنامه با CPU کار می‌کند.')
-        if not self.is_micro() and downloads.model_ready():
+        if not self.page_model() and downloads.model_ready():
             self.load_engine()
 
     def load_engine(self):
@@ -564,8 +588,8 @@ class MainWindow(QMainWindow):
         self.update_buttons()
         self.run_bar.setVisible(True)
         self.run_bar.setRange(0, 0)
-        if self.is_micro():
-            self.request_engine.emit('microscopy')
+        if self.page_model():
+            self.request_engine.emit(self.page_model())
             return
         choice = self.device_box.currentData()
         # GPU choice: try CUDA, fall back to the CPU if it can't start
@@ -578,14 +602,14 @@ class MainWindow(QMainWindow):
         self.run_bar.setVisible(False)
         self.run_bar.setRange(0, 1000)
         msg = 'مدل آماده است.'
-        if reason and not self.is_micro() and self.device_box.currentData() == 'cuda' and downloads.cuda_ready():
+        if reason and not self.page_model() and self.device_box.currentData() == 'cuda' and downloads.cuda_ready():
             msg += ' (کارت گرافیک راه نیفتاد و برنامه با CPU کار می‌کند: ' + reason[:300] + ')'
         self.set_status(msg)
         self.refresh_model_box()
 
     @Slot(str, str)
     def on_failed(self, where, message):
-        if where in ('model', 'micro', 'cuda'):
+        if where in ('model', 'micro', 'ketab', 'cuda'):
             self.dl_bar.setVisible(False)
         if where == 'engine':
             self.run_bar.setVisible(False)
@@ -630,8 +654,10 @@ class MainWindow(QMainWindow):
 
     # -- running ----------------------------------------------------------
     def start_run(self):
-        loaded_micro = self.worker.engine_device == 'microscopy'
-        if self.worker.engine is not None and loaded_micro != self.is_micro():
+        loaded = self.worker.engine_device
+        wanted = self.page_model()
+        other_model = loaded != wanted if wanted else loaded in PAGE_MODELS
+        if self.worker.engine is not None and other_model:
             self.load_engine()  # the other model is loaded; switch first
             self.set_status('مدل انتخاب‌شده در حال بالا آمدن است؛ بعد از آماده شدن دوباره «شروع» را بزنید.')
             return
@@ -641,13 +667,14 @@ class MainWindow(QMainWindow):
             return
         self.clear_results()
         self.result_docs = []
-        mode = 'text' if self.is_micro() else self.mode_box.currentData()
+        mode = 'text' if self.page_model() else self.mode_box.currentData()
         for p in self.paths:
             doc = Document(p)
             self.result_docs.append({'name': doc.name, 'is_pdf': doc.is_pdf, 'mode': mode,
                                      'pages': [{'number': n, 'text': ''} for n in doc.page_numbers(self.pages_edit.text())]})
         total_pages = sum(len(d['pages']) for d in self.result_docs)
-        device = 'microscopy' if getattr(self.worker.engine, 'name', '') == 'microscopy' else self.worker.engine.device
+        name = getattr(self.worker.engine, 'name', '')
+        device = name if name in PAGE_MODELS else self.worker.engine.device
         rate = float(self.settings.value(f'rate-{device}', DEFAULT_RATE[device]))
         self.progress = Progress(total_pages, rate)
         self.build_result_editors()

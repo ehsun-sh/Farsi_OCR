@@ -10,3 +10,6 @@
 
 /microscopy/*
   Cache-Control: public, max-age=31536000, immutable
+
+/ketab/*
+  Cache-Control: public, max-age=604800

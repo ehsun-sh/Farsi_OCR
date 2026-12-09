@@ -1,13 +1,14 @@
 {
   "name": "farsi-ocr",
-  "version": "0.7.1",
+  "version": "0.8.0",
   "private": true,
-  "description": "OCR فارسی تحت وب با مدل‌های Bina 0.4 (Microscopy و Koochik)، کاملاً روی مرورگر",
+  "description": "OCR فارسی تحت وب با مدل‌های Bina 0.4 (Microscopy و Koochik) و Ketab OCR، کاملاً روی مرورگر",
   "type": "module",
   "scripts": {
     "build": "node scripts/build.mjs",
     "serve": "node scripts/serve.mjs",
-    "dev": "node scripts/build.mjs && node scripts/serve.mjs"
+    "dev": "node scripts/build.mjs && node scripts/serve.mjs",
+    "test": "node scripts/test-ketab.mjs"
   },
   "dependencies": {
     "docx": "9.15.3",
