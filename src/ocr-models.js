@@ -14,6 +14,7 @@ import {APPROX_DOWNLOAD_MB, BINA_CANDIDATE_SHA256, BINA_SOURCE_STEP, PROMPTS,
   KETAB_BASE, KETAB_CACHE_NAME, KETAB_DOWNLOAD_MB, KETAB_LINES, KETAB_READER} from './config.js';
 import {BinaClient, LayoutClient, PageModelClient, modelResolveBase} from './bina-client.js';
 
+const fa = (n) => String(n).replace(/\d/g, (d) => '۰۱۲۳۴۵۶۷۸۹'[d]);
 const MAX_IMAGE_PIXELS = 20_000_000;
 const MAX_IMAGE_WIDTH = 1600; // Koochik: same limit as app.js
 
@@ -49,7 +50,7 @@ function pageModel(spec) {
           downloads.set(m.url, m);
           let loaded = 0;
           for (const d of downloads.values()) loaded += d.loaded;
-          onStatus(`دانلود یا خواندن مدل: ${Math.round(loaded / 1e6)} از حدود ${spec.downloadMB} مگابایت`);
+          onStatus(`دانلود یا خواندن مدل: ${fa(Math.round(loaded / 1e6))} از حدود ${fa(spec.downloadMB)} مگابایت`);
         },
       });
       const ready = await client.initialize(spec.init);
@@ -80,7 +81,7 @@ function koochikModel() {
           downloads.set(m.url, m);
           let loaded = 0;
           for (const d of downloads.values()) loaded += d.loaded;
-          onStatus(`دانلود یا خواندن مدل: ${Math.round(loaded / 1e6)} از حدود ${APPROX_DOWNLOAD_MB} مگابایت`);
+          onStatus(`دانلود یا خواندن مدل: ${fa(Math.round(loaded / 1e6))} از حدود ${fa(APPROX_DOWNLOAD_MB)} مگابایت`);
         },
       });
       const ready = await client.initialize();

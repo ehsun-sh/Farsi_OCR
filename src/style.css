@@ -4,7 +4,7 @@
   --text: #1f2023;
   --muted: #62646b;
   --line: #dcdde1;
-  --accent: #ea580c;
+  --accent: #c2410c;
   --accent-ink: #ffffff;
   --accent-soft: #fff1e6;
   --warn-bg: #fff4e0;
@@ -119,7 +119,13 @@ html { scroll-padding-top: 76px; }
 .btn.ghost { background: transparent; }
 .btn.small { padding: 4px 12px; font-size: .85rem; }
 .btn:disabled { opacity: .5; cursor: not-allowed; }
-.btn:focus-visible, .drop:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.btn:focus-visible, .drop:focus-visible, .os-btn:focus-visible, summary:focus-visible,
+select:focus-visible, input:focus-visible, textarea:focus-visible,
+.remove:focus-visible, .doc-remove:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+select:disabled, input:disabled { opacity: .55; cursor: not-allowed; background: var(--bg); }
+
+/* Short LTR names (models, licenses, OS versions) never break across lines. */
+.nw { white-space: nowrap; }
 
 .banner {
   border: 1px solid var(--warn-line); background: var(--warn-bg);
@@ -131,8 +137,9 @@ html { scroll-padding-top: 76px; }
 
 .progress { height: 8px; background: var(--bg); border: 1px solid var(--line); border-radius: 999px; overflow: hidden; margin-top: 10px; }
 .progress .bar { height: 100%; width: 0; background: var(--accent); transition: width .2s; }
-.progress.indeterminate .bar { width: 30%; animation: slide 1.2s infinite linear; }
-@keyframes slide { from { margin-right: -30%; } to { margin-right: 100%; } }
+.progress.indeterminate .bar { width: 30%; animation: slide 1.2s infinite linear; will-change: transform; }
+/* RTL: the bar starts at the right edge and moves left; transform keeps it off the layout thread */
+@keyframes slide { from { transform: translateX(100%); } to { transform: translateX(-333.34%); } }
 
 .drop {
   display: flex; flex-direction: column; align-items: center; gap: 4px; text-align: center;
@@ -162,6 +169,8 @@ select, input[type=text] {
   font: inherit; color: var(--text); background: var(--surface);
   border: 1px solid var(--line); border-radius: 8px; padding: 6px 10px; min-width: 0;
 }
+/* the Persian placeholder lines up with the other fields; typed page numbers stay LTR */
+#pages:placeholder-shown { direction: rtl; text-align: right; }
 
 .doc { margin-top: 18px; }
 .doc-head { display: flex; align-items: center; gap: 8px; margin: 0 0 6px; }
