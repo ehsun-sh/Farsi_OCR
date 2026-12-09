@@ -51,13 +51,7 @@
         <h2><span class="step">۱</span> مدل</h2>
         <span id="model-state" class="chip">آماده نشده</span>
       </div>
-      <label class="model-pick">انتخاب مدل
-        <select id="model-choice">
-          <option value="microscopy" selected>Bina 0.4 Microscopy — سریع و سبک، بدون کارت گرافیک (پیشنهادی)</option>
-          <option value="ketab">Ketab OCR — مخصوص کتاب‌های چاپی، سبک، بدون کارت گرافیک</option>
-          <option value="koochik">Bina 0.4 Koochik — مدل بزرگ، WebGPU، با حالت Markdown</option>
-        </select>
-      </label>
+      <div id="model-cards" class="model-cards" role="radiogroup" aria-label="انتخاب مدل"></div>
       <p id="gpu-info" class="small muted" hidden></p>
       <p id="model-note" class="muted"></p>
       <p class="small"><a href="benchmark.html" target="_blank" rel="noopener">مقایسهٔ دقت و سرعت مدل‌ها (بنچمارک) ↗</a></p>
@@ -65,7 +59,11 @@
       <p id="model-status" class="status" role="status"></p>
       <div class="row">
         <button id="load-model" class="btn primary">بارگذاری مدل</button>
-        <button id="clear-cache" class="btn ghost" title="مدل ذخیره‌شده در مرورگر پاک می‌شود">پاک کردن مدل از حافظهٔ مرورگر</button>
+        <button id="clear-cache" class="btn ghost" title="فایل‌های مدل انتخاب‌شده از حافظهٔ مرورگر پاک می‌شود">پاک کردن این مدل از حافظهٔ مرورگر</button>
+      </div>
+      <div class="cache-row">
+        <p id="cache-summary" class="small muted" role="status"></p>
+        <button id="clear-all-cache" class="btn ghost small" hidden>پاک کردن همهٔ مدل‌ها</button>
       </div>
     </section>
 
@@ -85,7 +83,7 @@
       <details class="options">
         <summary>تنظیمات</summary>
         <div class="opt-grid">
-          <label>نوع خروجی (فقط مدل Koochik)
+          <label>نوع خروجی <span id="mode-note" class="opt-note"></span>
             <select id="mode">
               <option value="text" selected>متن ساده (پیشنهادی)</option>
               <option value="markdown">Markdown با عنوان و جدول (آزمایشی)</option>
@@ -94,7 +92,7 @@
           <label>صفحه‌های PDF
             <input id="pages" type="text" placeholder="همه؛ مثلا 1-3, 5" dir="ltr">
           </label>
-          <label>کیفیت رندر PDF (فقط مدل Koochik)
+          <label>کیفیت رندر PDF <span id="pdf-width-note" class="opt-note"></span>
             <select id="pdf-width">
               <option value="1000">سریع</option>
               <option value="1240" selected>معمولی (پیشنهادی)</option>
