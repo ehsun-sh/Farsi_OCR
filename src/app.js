@@ -7,6 +7,7 @@ import {baseName, toDocx, toMarkdown, toText} from './exporters.js';
 const $ = (id) => document.getElementById(id);
 const fa = (n) => String(n).replace(/\d/g, (d) => '۰۱۲۳۴۵۶۷۸۹'[d]);
 const mb = (bytes) => fa(Math.round(bytes / 1e6));
+const faSec = (ms) => fa((ms / 1000).toFixed(1)).replace('.', '٫');
 const MAX_IMAGE_PIXELS = 20_000_000;
 const MAX_IMAGE_WIDTH = 1600; // wider images are slow and the model shrinks them to 1664 anyway
 
@@ -171,7 +172,7 @@ function loadPageModel(model) {
   state.pageLoading[model] = client.initialize(spec.init).then((ready) => {
     state.pageClients[model] = client;
     state.cached[model] = true;
-    status.textContent = `مدل آماده است (${(ready.milliseconds / 1000).toFixed(1)} ثانیه). حالا فایل‌ها را اضافه کنید.`;
+    status.textContent = `مدل آماده است (${faSec(ready.milliseconds)} ثانیه). حالا فایل‌ها را اضافه کنید.`;
     bar.hidden = true;
     showModelState();
     return client;
@@ -240,7 +241,7 @@ function loadKoochik() {
     }
     state.client = client;
     state.cached.koochik = true;
-    status.textContent = `مدل آماده است (${(ready.timing.totalMilliseconds / 1000).toFixed(1)} ثانیه). حالا فایل‌ها را اضافه کنید.`;
+    status.textContent = `مدل آماده است (${faSec(ready.timing.totalMilliseconds)} ثانیه). حالا فایل‌ها را اضافه کنید.`;
     bar.hidden = true;
     showModelState();
     return client;
