@@ -9,7 +9,7 @@
 // To benchmark a new web model, add an entry here (and the same model in the
 // desktop app's cli.py if it runs there too). It reads pages exactly the way
 // the main page (app.js) does.
-import {APPROX_DOWNLOAD_MB, BINA_CANDIDATE_SHA256, BINA_SOURCE_STEP, PROMPTS,
+import {APPROX_DOWNLOAD_MB, BINA_CACHE_NAME, BINA_CANDIDATE_SHA256, BINA_SOURCE_STEP, PROMPTS,
   MICRO_BASE, MICRO_CACHE_NAME, MICRO_DOWNLOAD_MB, MICRO_READER,
   KETAB_BASE, KETAB_CACHE_NAME, KETAB_DOWNLOAD_MB, KETAB_LINES, KETAB_READER} from './config.js';
 import {BinaClient, LayoutClient, PageModelClient, modelResolveBase} from './bina-client.js';
@@ -109,24 +109,42 @@ function koochikModel() {
 
 export const WEB_MODELS = {
   microscopy: {
-    label: 'Bina 0.4 Microscopy', device: 'CPU (WASM)',
+    label: 'Bina 0.4 Microscopy', device: 'CPU (WASM)', downloadMB: MICRO_DOWNLOAD_MB,
+    cache: {name: MICRO_CACHE_NAME, marker: MICRO_READER},
     create: () => pageModel({
       worker: './microscopy-worker.js', downloadMB: MICRO_DOWNLOAD_MB,
       init: {base: MICRO_BASE, reader: MICRO_READER, cacheName: MICRO_CACHE_NAME},
     }),
   },
   ketab: {
-    label: 'Ketab OCR', device: 'CPU (WASM)',
+    label: 'Ketab OCR', device: 'CPU (WASM)', downloadMB: KETAB_DOWNLOAD_MB,
+    cache: {name: KETAB_CACHE_NAME, marker: KETAB_READER},
     create: () => pageModel({
       worker: './ketab-worker.js', downloadMB: KETAB_DOWNLOAD_MB,
       init: {base: KETAB_BASE, reader: KETAB_READER, lines: KETAB_LINES, cacheName: KETAB_CACHE_NAME},
     }),
   },
   koochik: {
-    label: 'Bina 0.4 Koochik', device: 'WebGPU',
+    label: 'Bina 0.4 Koochik', device: 'WebGPU', downloadMB: APPROX_DOWNLOAD_MB, needsWebGPU: true,
+    cache: {name: BINA_CACHE_NAME, marker: 'decoder.int4.onnx.data'},
     create: koochikModel,
   },
 };
+
+// True when the model's files are already in this browser's Cache Storage
+// (loading it then needs no download).
+export async function isModelCached(id) {
+  const {name, marker} = WEB_MODELS[id]?.cache || {};
+  try {
+    if (!name || !(await caches.has(name))) return false;
+    return (await (await caches.open(name)).keys()).some((r) => r.url.includes(marker));
+  } catch { return false; }
+}
+
+// Whether this browser can give us a WebGPU adapter.
+export async function hasWebGPU() {
+  try { return !!(navigator.gpu && await navigator.gpu.requestAdapter()); } catch { return false; }
+}
 
 // Labels for models that only run in the desktop app (or were removed from the site).
 export const MODEL_LABELS = Object.fromEntries(Object.entries(WEB_MODELS).map(([id, m]) => [id, m.label]));

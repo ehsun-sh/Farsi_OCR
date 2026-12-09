@@ -2,7 +2,7 @@
 // into benchmark/manifest.json at build time), runs a model on the sample pages
 // in this browser, and adds result files made elsewhere (e.g. the desktop app).
 import {DEFAULT_SCORING, NORMALIZATION_RULES, alignChars, median, scoreResult} from './bench-metrics.js';
-import {MODEL_LABELS, WEB_MODELS} from './ocr-models.js';
+import {MODEL_LABELS, WEB_MODELS, hasWebGPU, isModelCached} from './ocr-models.js';
 
 const $ = (id) => document.getElementById(id);
 const fa = (n) => String(n).replace(/\d/g, (d) => '۰۱۲۳۴۵۶۷۸۹'[d]);
@@ -11,7 +11,9 @@ const num = (x, digits = 1) => Number.isFinite(x) ? fa(x.toFixed(digits)) : '—
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'})[c]);
 const MACHINE_KEY = 'farsi-ocr:bench-machine';
 
-const state = {manifest: null, results: [], selected: null, running: false, stopping: false};
+const state = {manifest: null, results: [], selected: null, running: false, stopping: false, gpu: null, cached: {}};
+const README_URL = 'https://github.com/ehsun-sh/Farsi_OCR/blob/main/benchmark/README.md';
+const truthSamples = () => state.manifest?.samples.filter((s) => s.truth != null) || [];
 
 const scoring = () => ({...DEFAULT_SCORING, ...state.manifest.scoring});
 const categories = () => state.manifest.categories.filter((c) => state.manifest.samples.some((s) => s.category === c.id && s.truth != null));
@@ -37,7 +39,9 @@ async function init() {
   $('norm-rules').innerHTML = NORMALIZATION_RULES.map((r) => `<li>${esc(r)}</li>`).join('');
 
   const select = $('bench-model');
-  select.innerHTML = Object.entries(WEB_MODELS).map(([id, m]) => `<option value="${id}">${esc(m.label)} — ${esc(m.device)}</option>`).join('');
+  select.innerHTML = Object.entries(WEB_MODELS).map(([id, m]) =>
+    `<option value="${id}">${esc(m.label)} — ${esc(m.device)} — حدود ${fa(m.downloadMB)} مگابایت</option>`).join('');
+  select.onchange = () => updateRunControls();
   $('bench-runs').value = String(state.manifest.runs || 3);
   try { $('bench-machine').value = localStorage.getItem(MACHINE_KEY) || ''; } catch {}
   $('bench-machine').onchange = () => { try { localStorage.setItem(MACHINE_KEY, $('bench-machine').value.trim()); } catch {} };
@@ -47,6 +51,36 @@ async function init() {
 
   renderSamples();
   renderTable();
+  updateRunControls();
+  state.gpu = await hasWebGPU();
+  await refreshCacheState();
+}
+
+async function refreshCacheState() {
+  await Promise.all(Object.keys(WEB_MODELS).map(async (id) => { state.cached[id] = await isModelCached(id); }));
+  updateRunControls();
+}
+
+// Download size, cache state and WebGPU support of the chosen model; the run
+// button stays off when there is nothing to measure or the model can't run here.
+function updateRunControls() {
+  const id = $('bench-model').value, m = WEB_MODELS[id];
+  const note = $('bench-model-note'), run = $('bench-run');
+  const noSamples = !truthSamples().length;
+  const noGpu = m.needsWebGPU && state.gpu === false;
+  const cached = state.cached[id];
+  let text;
+  if (noGpu) text = 'این مرورگر یا دستگاه WebGPU ندارد؛ این مدل این‌جا اجرا نمی‌شود. Chrome یا Edge جدید روی کامپیوتر را امتحان کنید.';
+  else if (cached) text = 'ذخیره‌شده در مرورگر ✓ — بدون دانلود دوباره بارگذاری می‌شود.';
+  else if (cached === false) text = `دانلود نشده — با زدن «شروع بنچمارک» حدود ${fa(m.downloadMB)} مگابایت دانلود می‌شود.`;
+  else text = `حجم دانلود: حدود ${fa(m.downloadMB)} مگابایت.`;
+  if (m.needsWebGPU && !noGpu) text += ' به WebGPU (کارت گرافیک) نیاز دارد.';
+  note.textContent = text;
+  note.classList.toggle('error', noGpu);
+  note.classList.toggle('ok', !!cached && !noGpu);
+  run.disabled = state.running || noSamples || noGpu;
+  run.textContent = !noSamples && !noGpu && cached === false ? `شروع بنچمارک (دانلود حدود ${fa(m.downloadMB)} مگابایت)` : 'شروع بنچمارک';
+  $('bench-run-hint').hidden = !noSamples;
 }
 
 // ---------------------------------------------------------------------------
@@ -59,8 +93,10 @@ function renderTable() {
   $('sample-count').textContent = `${fa(total)} صفحهٔ نمونه`;
   if (!cats.length) {
     note.hidden = false;
-    note.textContent = 'هنوز صفحهٔ نمونه‌ای با متن درست اضافه نشده است. راهنمای افزودن نمونه‌ها در benchmark/README.md است.';
+    note.innerHTML = 'هنوز صفحهٔ نمونه‌ای برای سنجش اضافه نشده است، پس جدول خالی است. برای مقایسه، چند تصویر صفحه همراه با متن درست هر صفحه لازم است؛ ' +
+      `<a href="${README_URL}" target="_blank" rel="noopener">راهنمای افزودن صفحه‌های نمونه</a> را ببینید.`;
     table.hidden = true;
+    $('row-hint').hidden = true;
     return;
   }
   const rows = state.results.map((r, index) => ({r, index, s: scoreResult(r, state.manifest.samples, cats, scoring())}));
@@ -68,16 +104,24 @@ function renderTable() {
   note.hidden = rows.length > 0;
   note.textContent = 'هنوز نتیجه‌ای ثبت نشده است. بنچمارک را در همین صفحه اجرا کنید یا فایل نتیجه اضافه کنید.';
   table.hidden = !rows.length;
+  $('row-hint').hidden = !rows.length;
   table.innerHTML = `<thead><tr><th>مدل</th><th>اجرا</th><th>سخت‌افزار</th>${cats.map((c) => `<th>${esc(c.title)}</th>`).join('')}<th>امتیاز کل</th></tr></thead>
-    <tbody>${rows.map(({r, index, s}) => `<tr data-index="${index}" class="${state.selected === index ? 'selected' : ''}">
-      <td><b dir="ltr">${esc(modelLabel(r))}</b>${r.saved ? '' : ' <span class="tag">ذخیره نشده</span>'}</td>
+    <tbody>${rows.map(({r, index, s}) => `<tr data-index="${index}" tabindex="0" aria-selected="${state.selected === index}" class="${state.selected === index ? 'selected' : ''}">
+      <td><span class="row-arrow" aria-hidden="true">${state.selected === index ? '▾' : '◂'}</span> <b dir="ltr">${esc(modelLabel(r))}</b>${r.saved ? '' : ' <span class="tag">ذخیره نشده</span>'}</td>
       <td>${runtimeLabel(r)}<div class="sub">${esc(r.device || '')}</div></td>
       <td>${esc(machineLabel(r))}<div class="sub">${esc((r.date || '').slice(0, 10))}</div></td>
       ${cats.map((c) => cell(s.categories[c.id])).join('')}
       <td class="score total">${s.overall == null ? '—' : fa(Math.round(s.overall))}${s.complete ? '' : '<div class="sub">ناقص</div>'}</td>
     </tr>`).join('')}</tbody>`;
   for (const tr of table.querySelectorAll('tbody tr')) {
-    tr.onclick = () => { state.selected = +tr.dataset.index; renderTable(); renderDetails(); };
+    const pick = () => {
+      const index = +tr.dataset.index;
+      state.selected = state.selected === index ? null : index; // a second click closes the details
+      renderTable(); renderDetails();
+      table.querySelector(`tbody tr[data-index="${index}"]`)?.focus();
+    };
+    tr.onclick = pick;
+    tr.onkeydown = (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); pick(); } };
   }
 }
 
@@ -100,6 +144,7 @@ function renderDetails() {
     <p class="small muted">بارگذاری مدل: ${num(r.loadSeconds)} ثانیه · ${fa(r.runs || 1)} اجرا برای هر صفحه · ${esc(r.device || '')}
       ${machine.summary && machine.name ? ' · ' + esc(machine.summary) : ''} · نسخهٔ برنامه ${esc(r.appVersion || '?')} · ${esc((r.date || '').replace('T', ' ').slice(0, 16))}</p>
     <div class="row">
+      ${WEB_MODELS[r.model] ? `<a class="btn small" href="./?model=${encodeURIComponent(r.model)}" target="_blank" rel="noopener">انتخاب این مدل در صفحهٔ OCR</a>` : ''}
       ${r.saved ? '' : '<button class="btn small" id="save-result">دانلود فایل نتیجه (JSON)</button>'}
       ${r.saved ? '' : '<button class="btn small ghost" id="drop-result">حذف از جدول</button>'}
     </div>
@@ -163,7 +208,7 @@ async function runBenchmark() {
   const samples = state.manifest.samples.filter((s) => s.truth != null);
   const status = $('bench-status'), bar = $('bench-progress');
   status.classList.remove('error');
-  if (!samples.length) { status.textContent = 'هیچ صفحهٔ نمونه‌ای با متن درست وجود ندارد.'; return; }
+  if (!samples.length || $('bench-run').disabled) return;
   state.running = true; state.stopping = false;
   $('bench-run').disabled = true; $('bench-stop').hidden = false;
   bar.hidden = false; setBar(0);
@@ -222,8 +267,9 @@ async function runBenchmark() {
   } finally {
     model.close();
     state.running = false;
-    $('bench-run').disabled = false; $('bench-stop').hidden = true;
+    $('bench-stop').hidden = true;
     bar.hidden = true;
+    refreshCacheState();
   }
 }
 

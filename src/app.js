@@ -806,10 +806,17 @@ async function init() {
   };
 
   const choice = $('model-choice');
+  const valid = (id) => [...choice.options].some((o) => o.value === id);
   try {
     const saved = localStorage.getItem(MODEL_KEY);
-    if ([...choice.options].some((o) => o.value === saved)) choice.value = saved;
+    if (valid(saved)) choice.value = saved;
   } catch {}
+  // ?model=<id> (from the benchmark page) only picks the model; nothing is loaded or downloaded.
+  const asked = new URLSearchParams(location.search).get('model');
+  if (valid(asked)) {
+    choice.value = asked;
+    try { localStorage.setItem(MODEL_KEY, asked); } catch {}
+  }
   choice.onchange = () => {
     try { localStorage.setItem(MODEL_KEY, currentModel()); } catch {}
     $('model-status').textContent = '';
