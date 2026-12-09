@@ -42,7 +42,7 @@
       </div>
       <p id="empty-note" class="muted" hidden></p>
       <div class="table-wrap"><table id="results" class="bench-table" hidden></table></div>
-      <p class="small muted">برای دیدن جزئیات (درصد خطا، زمان هر صفحه و تفاوت متن با متن درست) روی هر ردیف بزنید.</p>
+      <p id="row-hint" class="small muted" hidden>برای دیدن جزئیات (درصد خطا، زمان هر صفحه و تفاوت متن با متن درست) روی هر ردیف بزنید.</p>
       <div id="details"></div>
     </section>
 
@@ -51,6 +51,7 @@
       <div class="opt-grid">
         <label>مدل
           <select id="bench-model"></select>
+          <span id="bench-model-note" class="small model-note" role="status"></span>
         </label>
         <label>تعداد اجرای هر صفحه
           <select id="bench-runs">
@@ -64,12 +65,13 @@
       <div class="progress" id="bench-progress" hidden><div class="bar"></div></div>
       <p id="bench-status" class="status" role="status"></p>
       <div class="row">
-        <button id="bench-run" class="btn primary">شروع بنچمارک</button>
+        <button id="bench-run" class="btn primary" disabled>شروع بنچمارک</button>
         <button id="bench-stop" class="btn ghost" hidden>توقف</button>
         <label class="btn ghost">افزودن فایل نتیجه (JSON)…
           <input type="file" id="bench-file" accept=".json,application/json" multiple hidden>
         </label>
       </div>
+      <p id="bench-run-hint" class="small hint" hidden>تا صفحه‌های نمونه با متن درست اضافه نشوند، چیزی برای سنجیدن نیست و «شروع بنچمارک» غیرفعال می‌ماند.</p>
       <p class="small muted">پیش از اندازه‌گیری، یک صفحه یک بار «گرم‌کردن» خوانده می‌شود و حساب نمی‌شود. زمان بارگذاری مدل جدا ثبت می‌شود و در امتیاز سرعت نیست.
         نتیجهٔ برنامهٔ کامپیوتر را با <code dir="ltr">FarsiOCR --bench</code> بسازید و این‌جا اضافه کنید.</p>
     </section>
