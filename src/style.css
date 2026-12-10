@@ -320,6 +320,34 @@ a.btn { display: inline-block; text-decoration: none; }
   .brand-name { display: none; }
 }
 
+/* install-as-app (src/install.js) */
+.install-btn[hidden] { display: none !important; }
+/* on a phone that can install the web app, the desktop-app download is beside the point */
+@media (max-width: 819px) { .can-install .nav .dl-btn { display: none; } }
+.install-banner {
+  position: fixed; z-index: 30; inset-inline: 10px; bottom: calc(10px + env(safe-area-inset-bottom));
+  max-width: 520px; margin-inline: auto;
+  display: flex; align-items: flex-start; gap: 12px; padding: 12px 14px;
+  background: var(--surface); color: var(--text); border: 1px solid var(--line); border-radius: 16px;
+  box-shadow: 0 8px 28px rgb(0 0 0 / .18);
+  transform: translateY(calc(100% + 24px)); opacity: 0; transition: transform .25s ease, opacity .25s ease;
+}
+.install-banner.show { transform: none; opacity: 1; }
+.install-icon { width: 44px; height: 44px; border-radius: 10px; flex: none; }
+.install-body { flex: 1; min-width: 0; display: flex; flex-direction: column; align-items: flex-start; gap: 4px; font-size: .88rem; line-height: 1.8; }
+.install-body strong { font-size: .95rem; }
+.install-body span { color: var(--muted); }
+.install-body bdi { font-weight: 500; color: var(--text); }
+.install-body .btn { margin-top: 4px; flex: none; }
+.ios-share { display: inline-block; width: 1.1em; height: 1.2em; vertical-align: -.25em; color: var(--accent); margin-inline: 2px; }
+.install-close {
+  flex: none; width: 30px; height: 30px; margin-top: -4px; margin-inline-end: -6px; border: 0; border-radius: 8px;
+  background: transparent; color: var(--muted); font-size: 1rem; cursor: pointer;
+}
+.install-close:hover { background: var(--bg); color: var(--text); }
+.install-close:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+@media (prefers-reduced-motion: reduce) { .install-banner { transition: none; } }
+
 /* Benchmark page */
 .table-wrap { overflow-x: auto; margin-top: 12px; }
 .bench-table { width: 100%; border-collapse: collapse; font-size: .92rem; }
