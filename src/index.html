@@ -2,6 +2,7 @@
 <html lang="fa" dir="rtl">
 <head>
   <meta charset="utf-8">
+  <meta name="app-version" content="__APP_VERSION__">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>OCR فارسی با مدل بینا</title>
   <meta name="description" content="تبدیل عکس و PDF فارسی به متن، Word، PDF، EPUB و Markdown با مدل‌های Bina 0.4 (Microscopy و Koochik) و Ketab OCR؛ همه‌چیز روی مرورگر خودتان اجرا می‌شود.">
@@ -37,11 +38,10 @@
       <a class="brand" href="./" aria-label="Farsi OCR">
         <img class="logo" src="logo.png" alt="" width="54" height="32">
         <span class="brand-name" dir="ltr">Farsi OCR</span>
-        <span class="chip version-chip" dir="ltr" title="__APP_BUILD_TITLE__">v__APP_VERSION__</span>
       </a>
       <nav class="nav">
-        <a class="btn" href="benchmark.html" title="مقایسهٔ دقت و سرعت مدل‌ها"><span aria-hidden="true">📊</span><span class="nav-text"> بنچمارک</span></a>
-        <a class="btn primary dl-btn" href="#download"><span aria-hidden="true">⬇</span> <span>دانلود<span class="wide"> برنامه</span></span><span class="os-hint" dir="ltr">Windows · Linux · Mac</span></a>
+        <a class="btn" href="benchmark.html" title="مقایسهٔ دقت و سرعت مدل‌ها"><svg class="ico" viewBox="0 0 16 16" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" d="M2 14h12M4 11V8M8 11V3M12 11V6"/></svg><span class="nav-text">بنچمارک</span></a>
+        <a class="btn primary dl-btn" href="#download"><span aria-hidden="true">⬇</span> <span>دانلود<span class="wide"> برنامه</span></span></a>
         <a class="btn" href="https://github.com/ehsun-sh/Farsi_OCR" target="_blank" rel="noopener" aria-label="GitHub">
           <svg class="gh" viewBox="0 0 16 16" aria-hidden="true"><path fill="currentColor" d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27.68 0 1.36.09 2 .27 1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.013 8.013 0 0016 8c0-4.42-3.58-8-8-8z"/></svg>
           <span class="nav-text">GitHub</span>
@@ -54,8 +54,8 @@
   <section class="top">
     <div class="wrap">
       <h1>OCR فارسی</h1>
-      <p class="lead">عکس و PDF فارسی را به <b>TXT</b>، <b>Word</b> و <b>Markdown</b> تبدیل کنید؛ ۱۰۰٪ خصوصی، روی دستگاه خودتان.</p>
-      <p class="privacy">🔒 همه‌چیز روی همین مرورگر و کامپیوتر خودتان اجرا می‌شود؛ هیچ فایلی به سرور فرستاده نمی‌شود.</p>
+      <p class="lead">عکس و PDF فارسی را به متن، Word، PDF و EPUB تبدیل کنید.</p>
+      <p class="privacy"><span class="privacy-tag">۱۰۰٪ محلی</span> هیچ فایلی به سرور فرستاده نمی‌شود.</p>
     </div>
   </section>
 
@@ -65,19 +65,19 @@
     <section class="card" id="model-card">
       <div class="card-head">
         <h2><span class="step">۱</span> مدل</h2>
-        <span id="model-state" class="chip">آماده نشده</span>
+        <span class="head-side"><a class="small subtle-link" href="benchmark.html" target="_blank" rel="noopener">بنچمارک ↗</a>
+        <span id="model-state" class="chip">آماده نشده</span></span>
       </div>
       <div id="model-cards" class="model-cards" role="radiogroup" aria-label="انتخاب مدل"></div>
       <p id="gpu-info" class="small muted" hidden></p>
       <p id="model-note" class="muted"></p>
-      <p class="small"><a href="benchmark.html" target="_blank" rel="noopener">مقایسهٔ دقت و سرعت مدل‌ها (بنچمارک) ↗</a></p>
       <div class="progress" id="model-progress" hidden><div class="bar"></div></div>
       <p id="model-status" class="status" role="status"></p>
       <div class="row">
         <button id="load-model" class="btn primary">بارگذاری مدل</button>
-        <button id="clear-cache" class="btn ghost" title="فایل‌های مدل انتخاب‌شده از حافظهٔ مرورگر پاک می‌شود">پاک کردن این مدل از حافظهٔ مرورگر</button>
+        <button id="clear-cache" class="btn ghost" hidden title="فایل‌های مدل انتخاب‌شده از حافظهٔ مرورگر پاک می‌شود">پاک کردن این مدل از حافظهٔ مرورگر</button>
       </div>
-      <div class="cache-row">
+      <div class="cache-row" id="cache-row" hidden>
         <p id="cache-summary" class="small muted" role="status"></p>
         <button id="clear-all-cache" class="btn ghost small" hidden>پاک کردن همهٔ مدل‌ها</button>
       </div>
@@ -92,7 +92,7 @@
         <input id="file-input" type="file" accept="image/png,image/jpeg,image/webp,image/bmp,image/gif,application/pdf,.pdf" multiple hidden>
         <span class="drop-icon" aria-hidden="true">⬆</span>
         <span><b>فایل را اینجا رها کنید</b> یا کلیک کنید</span>
-        <span class="muted small">PNG، JPG، WebP و PDF؛ چند فایل هم با هم می‌شود. می‌توانید تصویر را Paste هم بکنید.</span>
+        <span class="muted small">PNG، JPG، WebP، PDF · چند فایل و Paste</span>
       </label>
       <div class="camera-row" id="camera-row" hidden>
         <label class="btn"><span aria-hidden="true">📷</span> عکس گرفتن با دوربین
@@ -139,7 +139,7 @@
         <h2><span class="step">۳</span> نتیجه</h2>
         <button id="clear-results" class="btn ghost small">پاک کردن نتایج</button>
       </div>
-      <p class="muted small">متن را می‌توانید همین‌جا، کنار تصویر اصلی هر صفحه، ویرایش کنید؛ فایل‌های خروجی از متن ویرایش‌شده ساخته می‌شوند. برای بزرگ‌نمایی روی تصویر کلیک کنید.</p>
+      <p class="muted small">متن قابل ویرایش است؛ برای بزرگ‌نمایی روی تصویر کلیک کنید.</p>
       <div class="row downloads">
         <button class="btn primary" data-export="docx">⬇ Word (.docx)</button>
         <button class="btn" data-export="pdf">⬇ PDF (.pdf)</button>
@@ -152,11 +152,9 @@
     </section>
     <section class="card desktop-card" id="download">
       <div class="card-head">
-        <h2><span class="step">⬇</span> دانلود برنامه برای کامپیوتر</h2>
+        <h2>برنامهٔ کامپیوتر</h2>
       </div>
-      <p>مدل بزرگ Koochik در مرورگر با WebGPU اجرا می‌شود و روی بیشتر کامپیوترها کند است. برنامهٔ کامپیوتر همین مدل را
-        مستقیم روی CPU خود کامپیوتر اجرا می‌کند و خیلی سریع‌تر است (روی یک لپ‌تاپ معمولی، سه خط متن در حدود ۷ ثانیه).
-        نصب لازم ندارد و مثل همین صفحه عکس و PDF می‌گیرد و Word، TXT و Markdown می‌دهد.</p>
+      <p>نسخهٔ آفلاین و سریع‌تر برای اسناد حجیم، بدون نیاز به نصب.</p>
       <div class="os-grid">
         <a class="os-btn" data-os="windows" href="https://github.com/ehsun-sh/Farsi_OCR/releases/latest/download/FarsiOCR-Windows.zip">
           <span class="dl-icon" aria-hidden="true">⬇</span><b dir="ltr">Windows</b><span>ویندوز ۱۰ و ۱۱ (۶۴ بیتی)</span></a>
@@ -165,12 +163,15 @@
         <a class="os-btn" data-os="linux" href="https://github.com/ehsun-sh/Farsi_OCR/releases/latest/download/FarsiOCR-Linux.tar.gz">
           <span class="dl-icon" aria-hidden="true">⬇</span><b dir="ltr">Linux</b><span><bdi class="nw" dir="ltr">x86-64</bdi>، مثل <bdi class="nw" dir="ltr">Ubuntu 22.04</bdi> به بعد</span></a>
       </div>
-      <ul class="small muted how">
-        <li><b>ویندوز:</b> zip را باز کنید و <span dir="ltr">FarsiOCR.exe</span> را اجرا کنید. اگر پیغام «Windows protected your PC» آمد، More info و بعد Run anyway را بزنید.</li>
-        <li><b>مک:</b> zip را باز کنید، <span dir="ltr">FarsiOCR.app</span> را به Applications ببرید و بار اول با راست‌کلیک ← Open بازش کنید.</li>
-        <li><b>لینوکس:</b> <code dir="ltr">tar -xzf FarsiOCR-Linux.tar.gz && ./FarsiOCR/FarsiOCR</code></li>
-        <li>بار اول مدل (حدود ۷۴۰ مگابایت) یک بار از Hugging Face دانلود می‌شود. <a href="https://github.com/ehsun-sh/Farsi_OCR/releases" target="_blank" rel="noopener">همهٔ نسخه‌ها</a></li>
-      </ul>
+      <details class="options">
+        <summary>راهنمای اجرا و نصب</summary>
+        <ul class="small muted how">
+          <li><b>ویندوز:</b> zip را باز کنید و <span dir="ltr">FarsiOCR.exe</span> را اجرا کنید. اگر پیغام «Windows protected your PC» آمد، More info و بعد Run anyway را بزنید.</li>
+          <li><b>مک:</b> zip را باز کنید، <span dir="ltr">FarsiOCR.app</span> را به Applications ببرید و بار اول با راست‌کلیک ← Open بازش کنید.</li>
+          <li><b>لینوکس:</b> <code dir="ltr">tar -xzf FarsiOCR-Linux.tar.gz && ./FarsiOCR/FarsiOCR</code></li>
+          <li>بار اول مدل (حدود ۷۴۰ مگابایت) یک بار از Hugging Face دانلود می‌شود. <a href="https://github.com/ehsun-sh/Farsi_OCR/releases" target="_blank" rel="noopener">همهٔ نسخه‌ها</a></li>
+        </ul>
+      </details>
     </section>
   </main>
 
@@ -178,7 +179,7 @@
     <form method="dialog">
       <button class="dialog-close" value="cancel" aria-label="بستن" title="بستن (Esc)">✕</button>
       <h2 id="export-title">ذخیرهٔ فایل <bdi id="export-format">Word</bdi></h2>
-      <p id="export-question">آیا می‌خواهید پیش از ذخیرهٔ فایل <bdi class="export-format-name">Word</bdi>، ظاهر متن (فونت، اندازه، رنگ، پررنگی) و صفحه‌بندی آن را مثل Word ویرایش کنید؟</p>
+      <p id="export-question">پیش از ذخیرهٔ <bdi class="export-format-name">Word</bdi>، ظاهر و صفحه‌بندی را ویرایش می‌کنید؟</p>
       <label class="export-font">فونت سند
         <select id="export-font"></select>
       </label>
@@ -186,8 +187,8 @@
       <p class="muted small" id="export-font-note"></p>
       <p class="muted small" id="export-rich-note" hidden></p>
       <div class="row dialog-actions">
-        <button class="btn primary" value="edit" id="export-edit">✏️ بله، ویرایش ظاهری و صفحه‌بندی</button>
-        <button class="btn" value="quick" id="export-quick">⬇ خیر، ذخیرهٔ فوری با تنظیمات استاندارد</button>
+        <button class="btn primary" value="edit" id="export-edit">✏️ ویرایش ظاهری و صفحه‌بندی</button>
+        <button class="btn" value="quick" id="export-quick">⬇ ذخیرهٔ فوری</button>
       </div>
       <p class="export-status small" id="export-status" role="status"></p>
     </form>
@@ -196,81 +197,31 @@
   <footer class="site-footer">
     <div class="wrap foot-grid">
       <section class="foot-col foot-brand">
-        <div class="foot-logo"><img class="logo" src="logo.png" alt="" width="54" height="32"><b>Farsi OCR</b></div>
-        <p>تبدیل عکس و PDF فارسی به متن، Word، PDF، EPUB و Markdown با مدل‌های بینا.</p>
-        <p class="muted">همه‌چیز روی مرورگر یا کامپیوتر خودتان اجرا می‌شود و هیچ فایلی به سرور فرستاده نمی‌شود.</p>
+        <a class="foot-logo" href="./"><img class="logo" src="logo.png" alt="" width="54" height="32"><b dir="ltr">Farsi OCR</b></a>
+        <p class="muted">تبدیل خصوصی عکس و PDF فارسی به متن، روی مرورگر خودتان.</p>
       </section>
-
       <section class="foot-col">
         <h3>مدل‌ها</h3>
-        <ul class="foot-list">
-          <li>
-            <a href="https://huggingface.co/Reza2kn/Bina-0.4-Microscopy" target="_blank" rel="noopener" dir="ltr" class="nw">Bina 0.4 Microscopy</a>
-            <span class="tag">پیش‌فرض</span>
-            <span class="meta">مجوز <a href="https://creativecommons.org/licenses/by-nc/4.0/" target="_blank" rel="noopener" dir="ltr" class="nw">CC BY-NC 4.0</a>، فقط غیرتجاری ·
-              <a href="https://huggingface.co/Reza2kn/Bina-0.4-Microscopy-ONNX" target="_blank" rel="noopener">نسخهٔ مرورگری</a> ·
-              <a href="microscopy/NOTICE.txt" target="_blank">اطلاعات مجوز</a></span>
-          </li>
-          <li>
-            <a href="https://huggingface.co/Reza2kn/Bina-0.4-Koochik" target="_blank" rel="noopener" dir="ltr" class="nw">Bina 0.4 Koochik</a>
-            <span class="meta">بر پایهٔ NVIDIA Nemotron-3.5-Parse · مجوز <a href="bina/LICENSE" target="_blank" dir="ltr" class="nw">OpenMDW-1.1</a> ·
-              <a href="https://huggingface.co/Reza2kn/Bina-0.4-Koochik-ONNX-WebGPU-INT4" target="_blank" rel="noopener">نسخهٔ مرورگری</a></span>
-          </li>
-          <li>
-            <a href="https://github.com/iw4p/ketab-ocr" target="_blank" rel="noopener" dir="ltr" class="nw">Ketab OCR</a>
-            <span class="meta">ساختهٔ <a href="https://github.com/iw4p" target="_blank" rel="noopener" dir="ltr">iw4p</a> · مجوز <a href="ketab/LICENSE.txt" target="_blank" dir="ltr" class="nw">Apache-2.0</a> ·
-              <a href="https://huggingface.co/iw4p/ketab-ocr" target="_blank" rel="noopener">وزن‌های مدل</a> ·
-              <a href="ketab/NOTICE.txt" target="_blank">اطلاعات مجوز</a></span>
-          </li>
-        </ul>
-        <p class="meta">مدل‌های بینا ساختهٔ <a href="https://huggingface.co/Reza2kn" target="_blank" rel="noopener" dir="ltr">Reza2kn</a> هستند و بدون تغییر استفاده می‌شوند.
-          برای Ketab OCR، پیش‌پردازش و پس‌پردازش کتابخانهٔ پایتونی آن برای مرورگر به JavaScript برگردانده شده است.</p>
-      </section>
-
-      <section class="foot-col">
-        <h3>کتابخانه‌ها</h3>
-        <ul class="foot-list compact" dir="ltr">
-          <li><a href="vendor/ort/LICENSE" target="_blank">ONNX Runtime Web</a></li>
-          <li><a href="bina/custom-runtime/ONNXRUNTIME-LICENSE" target="_blank">ONNX Runtime (Koochik)</a></li>
-          <li><a href="bina/licenses/@huggingface-tokenizers-LICENSE" target="_blank">tokenizers</a></li>
-          <li><a href="bina/licenses/fast-png-LICENSE" target="_blank">fast-png</a></li>
-          <li><a href="vendor/pdfjs/LICENSE" target="_blank">pdf.js</a></li>
-          <li><a href="vendor/docx/LICENSE" target="_blank">docx</a></li>
-          <li><a href="vendor/pdf-lib/LICENSE.md" target="_blank">pdf-lib</a></li>
-          <li><a href="vendor/pdf-lib/FONTKIT-LICENSE.txt" target="_blank">fontkit</a></li>
+        <ul class="foot-list" dir="ltr">
+          <li><a href="https://huggingface.co/Reza2kn/Bina-0.4-Microscopy" target="_blank" rel="noopener">Bina 0.4 Microscopy</a></li>
+          <li><a href="https://huggingface.co/Reza2kn/Bina-0.4-Koochik" target="_blank" rel="noopener">Bina 0.4 Koochik</a></li>
+          <li><a href="https://github.com/iw4p/ketab-ocr" target="_blank" rel="noopener">Ketab OCR</a></li>
         </ul>
       </section>
-
-      <section class="foot-col">
-        <h3>فونت‌های خروجی</h3>
-        <p class="meta">فونت‌های آزاد صابر راستی‌کردار، با مجوز <bdi dir="ltr" class="nw">SIL OFL 1.1</bdi>:</p>
-        <ul class="foot-list compact">
-          <li><a href="fonts/vazirmatn/OFL.txt" target="_blank">وزیرمتن</a> · <a href="https://github.com/rastikerdar/vazirmatn" target="_blank" rel="noopener" dir="ltr">Vazirmatn</a></li>
-          <li><a href="fonts/sahel/OFL.txt" target="_blank">ساحل</a> · <a href="https://github.com/rastikerdar/sahel-font" target="_blank" rel="noopener" dir="ltr">Sahel</a></li>
-          <li><a href="fonts/shabnam/OFL.txt" target="_blank">شبنم</a> · <a href="https://github.com/rastikerdar/shabnam-font" target="_blank" rel="noopener" dir="ltr">Shabnam</a></li>
-          <li><a href="fonts/samim/OFL.txt" target="_blank">صمیم</a> · <a href="https://github.com/rastikerdar/samim-font" target="_blank" rel="noopener" dir="ltr">Samim</a></li>
-          <li><a href="fonts/parastoo/OFL.txt" target="_blank">پرستو</a> · <a href="https://github.com/rastikerdar/parastoo-font" target="_blank" rel="noopener" dir="ltr">Parastoo</a></li>
-        </ul>
-      </section>
-
       <section class="foot-col">
         <h3>پیوندها</h3>
-        <ul class="foot-list compact">
-          <li><a href="#download">دانلود برنامهٔ کامپیوتر</a></li>
-          <li><a href="benchmark.html">بنچمارک و مقایسهٔ مدل‌ها</a></li>
-          <li><a href="https://github.com/ehsun-sh/Farsi_OCR" target="_blank" rel="noopener">کد برنامه در GitHub</a></li>
-          <li><a href="https://github.com/ehsun-sh/Farsi_OCR/releases" target="_blank" rel="noopener">همهٔ نسخه‌ها</a></li>
+        <ul class="foot-list">
+          <li><a href="./#download">برنامهٔ کامپیوتر</a></li>
+          <li><a href="benchmark.html">بنچمارک</a></li>
+          <li><a href="https://github.com/ehsun-sh/Farsi_OCR" target="_blank" rel="noopener">GitHub</a></li>
           <li><a href="https://github.com/ehsun-sh/Farsi_OCR/issues" target="_blank" rel="noopener">گزارش مشکل</a></li>
+          <li><a href="licenses.html">مجوزها و منابع</a></li>
         </ul>
       </section>
     </div>
-
     <div class="wrap foot-bottom">
-      <p>خروجی‌ها ممکن است خطا داشته باشند؛ متن را پیش از استفاده بازبینی کنید.</p>
-      <p class="version" dir="ltr">Farsi OCR v__APP_VERSION__ · build __APP_COMMIT__ · __APP_BUILD_DATE__</p>
-      <p class="legal" dir="ltr">Bina 0.4 Microscopy by Reza2kn, licensed under CC BY-NC 4.0 (non-commercial use only).
-        Bina 0.4 Koochik by Reza2kn, Copyright (c) 2026 NVIDIA CORPORATION &amp; AFFILIATES, licensed under OpenMDW-1.1.
-        Ketab OCR by iw4p (reader, and PaddleOCR PP-OCRv5 line detector), licensed under Apache-2.0.</p>
+      <p>خروجی‌ها ممکن است خطا داشته باشند.</p>
+      <p><a href="licenses.html">مجوزها و منابع</a></p>
     </div>
   </footer>
 </body>

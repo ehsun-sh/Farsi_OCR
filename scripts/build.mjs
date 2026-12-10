@@ -131,7 +131,7 @@ const shortCommit = commit.slice(0, 7);
 const buildDate = new Date().toISOString().slice(0, 16).replace('T', ' ') + ' UTC';
 const version = {version: pkg.version, commit, buildDate};
 await writeFile(join(dist, 'version.json'), JSON.stringify(version, null, 2) + '\n');
-for (const page of ['index.html', 'benchmark.html']) {
+for (const page of ['index.html', 'benchmark.html', 'licenses.html']) {
 const indexFile = join(dist, page);
 await writeFile(indexFile, (await readFile(indexFile, 'utf8'))
   .replaceAll('__APP_VERSION__', pkg.version)

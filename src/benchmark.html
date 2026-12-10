@@ -2,6 +2,7 @@
 <html lang="fa" dir="rtl">
 <head>
   <meta charset="utf-8">
+  <meta name="app-version" content="__APP_VERSION__">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>بنچمارک مدل‌های OCR فارسی</title>
   <meta name="description" content="مقایسهٔ دقت و سرعت مدل‌های OCR فارسی (Bina 0.4 Microscopy، Bina 0.4 Koochik، Ketab OCR) روی صفحه‌های نمونهٔ ثابت.">
@@ -36,11 +37,10 @@
       <a class="brand" href="./" aria-label="Farsi OCR">
         <img class="logo" src="logo.png" alt="" width="54" height="32">
         <span class="brand-name" dir="ltr">Farsi OCR</span>
-        <span class="chip version-chip" dir="ltr" title="__APP_BUILD_TITLE__">v__APP_VERSION__</span>
       </a>
       <nav class="nav">
         <a class="btn" href="./">بازگشت به OCR</a>
-        <a class="btn current" href="benchmark.html" aria-current="page"><span aria-hidden="true">📊</span><span class="nav-text"> بنچمارک</span></a>
+        <a class="btn current" href="benchmark.html" aria-current="page"><svg class="ico" viewBox="0 0 16 16" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" d="M2 14h12M4 11V8M8 11V3M12 11V6"/></svg><span class="nav-text">بنچمارک</span></a>
         <button id="theme-btn" class="btn theme-btn" type="button" aria-label="تم"><span class="theme-icon" aria-hidden="true">◐</span></button>
       </nav>
     </div>
@@ -91,12 +91,12 @@
         </label>
       </div>
       <p id="bench-run-hint" class="small hint" hidden>تا صفحه‌های نمونه با متن درست اضافه نشوند، چیزی برای سنجیدن نیست و «شروع بنچمارک» غیرفعال می‌ماند.</p>
-      <p class="small muted">پیش از اندازه‌گیری، یک صفحه یک بار «گرم‌کردن» خوانده می‌شود و حساب نمی‌شود. زمان بارگذاری مدل جدا ثبت می‌شود و در امتیاز سرعت نیست.
-        نتیجهٔ برنامهٔ کامپیوتر را با <code dir="ltr">FarsiOCR --bench</code> بسازید و این‌جا اضافه کنید.</p>
+      <p class="small muted">زمان بارگذاری مدل و یک اجرای گرم‌کردن حساب نمی‌شوند. نتیجهٔ برنامهٔ کامپیوتر: <code dir="ltr">FarsiOCR --bench</code></p>
     </section>
 
     <section class="card">
-      <div class="card-head"><h2>روش امتیازدهی</h2></div>
+      <details class="method">
+      <summary><h2>روش امتیازدهی</h2></summary>
       <ul class="how">
         <li><b>دقت</b> با <b>CER</b> (درصد خطای حرفی: تعداد حرف‌هایی که باید اضافه، حذف یا عوض شوند تقسیم بر طول متن درست) سنجیده می‌شود: امتیاز دقت = ۱۰۰ × (۱ − CER).
           <b>WER</b> (درصد خطای کلمه‌ای) هم برای اطلاع نشان داده می‌شود.</li>
@@ -106,6 +106,7 @@
           <ul id="norm-rules"></ul></li>
         <li>سرعت به سخت‌افزار بستگی دارد؛ فقط نتیجه‌هایی را که روی یک دستگاه گرفته شده‌اند با هم مقایسه کنید (ستون «سخت‌افزار»).</li>
       </ul>
+      </details>
     </section>
 
     <section class="card">
@@ -115,9 +116,33 @@
   </main>
 
   <footer class="site-footer">
+    <div class="wrap foot-grid">
+      <section class="foot-col foot-brand">
+        <a class="foot-logo" href="./"><img class="logo" src="logo.png" alt="" width="54" height="32"><b dir="ltr">Farsi OCR</b></a>
+        <p class="muted">تبدیل خصوصی عکس و PDF فارسی به متن، روی مرورگر خودتان.</p>
+      </section>
+      <section class="foot-col">
+        <h3>مدل‌ها</h3>
+        <ul class="foot-list" dir="ltr">
+          <li><a href="https://huggingface.co/Reza2kn/Bina-0.4-Microscopy" target="_blank" rel="noopener">Bina 0.4 Microscopy</a></li>
+          <li><a href="https://huggingface.co/Reza2kn/Bina-0.4-Koochik" target="_blank" rel="noopener">Bina 0.4 Koochik</a></li>
+          <li><a href="https://github.com/iw4p/ketab-ocr" target="_blank" rel="noopener">Ketab OCR</a></li>
+        </ul>
+      </section>
+      <section class="foot-col">
+        <h3>پیوندها</h3>
+        <ul class="foot-list">
+          <li><a href="./#download">برنامهٔ کامپیوتر</a></li>
+          <li><a href="benchmark.html">بنچمارک</a></li>
+          <li><a href="https://github.com/ehsun-sh/Farsi_OCR" target="_blank" rel="noopener">GitHub</a></li>
+          <li><a href="https://github.com/ehsun-sh/Farsi_OCR/issues" target="_blank" rel="noopener">گزارش مشکل</a></li>
+          <li><a href="licenses.html">مجوزها و منابع</a></li>
+        </ul>
+      </section>
+    </div>
     <div class="wrap foot-bottom">
-      <p>مدل‌ها: <bdi class="nw">Bina 0.4 Microscopy</bdi> و <bdi class="nw">Bina 0.4 Koochik</bdi> ساختهٔ Reza2kn، و <bdi class="nw">Ketab OCR</bdi> ساختهٔ iw4p. جزئیات مجوزها در <a href="./">صفحهٔ اصلی</a>.</p>
-      <p class="version" dir="ltr">Farsi OCR v__APP_VERSION__ · build __APP_COMMIT__ · __APP_BUILD_DATE__</p>
+      <p>خروجی‌ها ممکن است خطا داشته باشند.</p>
+      <p><a href="licenses.html">مجوزها و منابع</a></p>
     </div>
   </footer>
 </body>
