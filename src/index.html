@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>OCR فارسی با مدل بینا</title>
-  <meta name="description" content="تبدیل عکس و PDF فارسی به متن، Word و Markdown با مدل‌های Bina 0.4 (Microscopy و Koochik) و Ketab OCR؛ همه‌چیز روی مرورگر خودتان اجرا می‌شود.">
+  <meta name="description" content="تبدیل عکس و PDF فارسی به متن، Word، PDF، EPUB و Markdown با مدل‌های Bina 0.4 (Microscopy و Koochik) و Ketab OCR؛ همه‌چیز روی مرورگر خودتان اجرا می‌شود.">
   <meta name="theme-color" content="#ffffff">
   <link rel="manifest" href="manifest.webmanifest">
   <meta property="og:type" content="website">
@@ -142,6 +142,8 @@
       <p class="muted small">متن را می‌توانید همین‌جا، کنار تصویر اصلی هر صفحه، ویرایش کنید؛ فایل‌های خروجی از متن ویرایش‌شده ساخته می‌شوند. برای بزرگ‌نمایی روی تصویر کلیک کنید.</p>
       <div class="row downloads">
         <button class="btn primary" data-export="docx">⬇ Word (.docx)</button>
+        <button class="btn" data-export="pdf">⬇ PDF (.pdf)</button>
+        <button class="btn" data-export="epub">⬇ EPUB (.epub)</button>
         <button class="btn" id="copy-all">کپی همهٔ متن</button>
         <button class="btn ghost" data-export="txt">⬇ متن (.txt)</button>
         <button class="btn ghost" data-export="md">⬇ Markdown (.md)</button>
@@ -172,11 +174,30 @@
     </section>
   </main>
 
+  <dialog id="export-dialog" class="export-dialog" aria-labelledby="export-title" aria-describedby="export-question">
+    <form method="dialog">
+      <button class="dialog-close" value="cancel" aria-label="بستن" title="بستن (Esc)">✕</button>
+      <h2 id="export-title">ذخیرهٔ فایل <bdi id="export-format">Word</bdi></h2>
+      <p id="export-question">آیا می‌خواهید پیش از ذخیرهٔ فایل <bdi class="export-format-name">Word</bdi>، ظاهر متن (فونت، اندازه، رنگ، پررنگی) و صفحه‌بندی آن را مثل Word ویرایش کنید؟</p>
+      <label class="export-font">فونت سند
+        <select id="export-font"></select>
+      </label>
+      <p class="font-sample" id="export-font-sample">می‌خواهم کتاب‌ها را بخوانم؛ نسخهٔ <bdi dir="ltr">2.1</bdi> در سال ۱۴۰۳ منتشر شد.</p>
+      <p class="muted small" id="export-font-note"></p>
+      <p class="muted small" id="export-rich-note" hidden></p>
+      <div class="row dialog-actions">
+        <button class="btn primary" value="edit" id="export-edit">✏️ بله، ویرایش ظاهری و صفحه‌بندی</button>
+        <button class="btn" value="quick" id="export-quick">⬇ خیر، ذخیرهٔ فوری با تنظیمات استاندارد</button>
+      </div>
+      <p class="export-status small" id="export-status" role="status"></p>
+    </form>
+  </dialog>
+
   <footer class="site-footer">
     <div class="wrap foot-grid">
       <section class="foot-col foot-brand">
         <div class="foot-logo"><img class="logo" src="logo.png" alt="" width="54" height="32"><b>Farsi OCR</b></div>
-        <p>تبدیل عکس و PDF فارسی به متن، Word و Markdown با مدل‌های بینا.</p>
+        <p>تبدیل عکس و PDF فارسی به متن، Word، PDF، EPUB و Markdown با مدل‌های بینا.</p>
         <p class="muted">همه‌چیز روی مرورگر یا کامپیوتر خودتان اجرا می‌شود و هیچ فایلی به سرور فرستاده نمی‌شود.</p>
       </section>
 
@@ -215,6 +236,20 @@
           <li><a href="bina/licenses/fast-png-LICENSE" target="_blank">fast-png</a></li>
           <li><a href="vendor/pdfjs/LICENSE" target="_blank">pdf.js</a></li>
           <li><a href="vendor/docx/LICENSE" target="_blank">docx</a></li>
+          <li><a href="vendor/pdf-lib/LICENSE.md" target="_blank">pdf-lib</a></li>
+          <li><a href="vendor/pdf-lib/FONTKIT-LICENSE.txt" target="_blank">fontkit</a></li>
+        </ul>
+      </section>
+
+      <section class="foot-col">
+        <h3>فونت‌های خروجی</h3>
+        <p class="meta">فونت‌های آزاد صابر راستی‌کردار، با مجوز <bdi dir="ltr" class="nw">SIL OFL 1.1</bdi>:</p>
+        <ul class="foot-list compact">
+          <li><a href="fonts/vazirmatn/OFL.txt" target="_blank">وزیرمتن</a> · <a href="https://github.com/rastikerdar/vazirmatn" target="_blank" rel="noopener" dir="ltr">Vazirmatn</a></li>
+          <li><a href="fonts/sahel/OFL.txt" target="_blank">ساحل</a> · <a href="https://github.com/rastikerdar/sahel-font" target="_blank" rel="noopener" dir="ltr">Sahel</a></li>
+          <li><a href="fonts/shabnam/OFL.txt" target="_blank">شبنم</a> · <a href="https://github.com/rastikerdar/shabnam-font" target="_blank" rel="noopener" dir="ltr">Shabnam</a></li>
+          <li><a href="fonts/samim/OFL.txt" target="_blank">صمیم</a> · <a href="https://github.com/rastikerdar/samim-font" target="_blank" rel="noopener" dir="ltr">Samim</a></li>
+          <li><a href="fonts/parastoo/OFL.txt" target="_blank">پرستو</a> · <a href="https://github.com/rastikerdar/parastoo-font" target="_blank" rel="noopener" dir="ltr">Parastoo</a></li>
         </ul>
       </section>
 

@@ -8,13 +8,20 @@
     "build": "node scripts/build.mjs",
     "serve": "node scripts/serve.mjs",
     "dev": "node scripts/build.mjs && node scripts/serve.mjs",
-    "test": "node scripts/test-ketab.mjs && node scripts/test-bench.mjs",
+    "test": "node scripts/test-ketab.mjs && node scripts/test-bench.mjs && node scripts/test-exporters.mjs",
     "bench:report": "node scripts/bench-report.mjs"
   },
   "dependencies": {
+    "@pdf-lib/fontkit": "1.1.1",
     "docx": "9.15.3",
     "onnxruntime-web": "1.22.0",
-    "pdfjs-dist": "6.5.438"
+    "parastoo-font": "2.0.1",
+    "pdf-lib": "1.17.1",
+    "pdfjs-dist": "6.5.438",
+    "sahel-font": "3.4.0",
+    "samim-font": "4.0.5",
+    "shabnam-font": "5.0.0",
+    "vazirmatn": "33.0.3"
   },
   "engines": {
     "node": ">=18"

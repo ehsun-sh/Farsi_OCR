@@ -1,7 +1,9 @@
 import {APPROX_DOWNLOAD_MB, BINA_CANDIDATE_SHA256, BINA_SOURCE_STEP, PROMPTS} from './config.js';
 import {DEFAULT_MODEL, MODELS, MODEL_BY_ID, deleteModelCache, hardwareLabel, isModelCached, licenseLabel, sizeLabel} from './models.js';
 import {BinaClient, LayoutClient, PageModelClient, modelResolveBase} from './bina-client.js';
-import {baseName, toDocx, toMarkdown, toText} from './exporters.js';
+import {baseName, toDocx, toEpub, toMarkdown, toPdf, toText} from './exporters.js';
+import {DEFAULT_FONT, FONTS, FONT_BY_ID, cssFamily, fontBytes, loadFontFace} from './fonts.js';
+import {defaultSettings, fromDocs, plainText} from './richdoc.js';
 
 const $ = (id) => document.getElementById(id);
 const fa = (n) => String(n).replace(/\d/g, (d) => '۰۱۲۳۴۵۶۷۸۹'[d]);
@@ -707,10 +709,13 @@ function renderDoc(doc) {
     {className: 'doc-remove', textContent: '✕', title: 'حذف این نتیجه', disabled: state.running});
   remove.setAttribute('aria-label', 'حذف نتیجهٔ ' + doc.name);
   remove.onclick = () => removeDoc(doc);
-  const save = Object.assign(document.createElement('button'),
-    {className: 'btn ghost small doc-save', textContent: '⬇ Word', title: 'دانلود همین سند به‌صورت Word'});
-  save.onclick = () => exportAs('docx', [doc]);
-  head.append(title, tag, save, remove);
+  const saves = [['docx', 'Word'], ['pdf', 'PDF'], ['epub', 'EPUB']].map(([kind, label]) => {
+    const b = Object.assign(document.createElement('button'),
+      {className: 'btn ghost small doc-save', textContent: '⬇ ' + label, title: `دانلود همین سند به‌صورت ${label}`});
+    b.onclick = () => exportAs(kind, [doc]);
+    return b;
+  });
+  head.append(title, tag, ...saves, remove);
   el.append(head);
   $('results').append(el);
   doc.el = el;
@@ -814,16 +819,125 @@ function download(blob, name) {
   setTimeout(() => URL.revokeObjectURL(url), 30_000);
 }
 
+const FORMAT_LABEL = {docx: 'Word', pdf: 'PDF', epub: 'EPUB'};
+const EXT = {docx: '.docx', pdf: '.pdf', epub: '.epub'};
+
+// TXT and Markdown download at once; Word, PDF and EPUB first ask whether to
+// format the document in the editor (see the export dialog in index.html).
 async function exportAs(kind, only = null) {
   const docs = exportDocs((only || state.docs).filter((d) => d.pages.length));
   if (!docs.length) return;
   const name = baseName(docs);
-  if (kind === 'txt') download(new Blob(['﻿' + toText(docs)], {type: 'text/plain;charset=utf-8'}), name + '.txt');
+  if (kind === 'txt') download(new Blob(['\uFEFF' + toText(docs)], {type: 'text/plain;charset=utf-8'}), name + '.txt');
   if (kind === 'md') download(new Blob([toMarkdown(docs)], {type: 'text/markdown;charset=utf-8'}), name + '.md');
-  if (kind === 'docx') {
-    try { download(await toDocx(docs), name + '.docx'); }
-    catch (error) { $('run-status').textContent = 'ساخت فایل Word ناموفق بود: ' + error.message; }
+  if (FORMAT_LABEL[kind]) openExportDialog(kind, docs);
+}
+
+// The formatted (rich) copy of the results, kept for the whole visit so that
+// Word, PDF and EPUB all come from the same formatting. A copy is per set of
+// documents; when their OCR text changes it is rebuilt from the new text.
+const richDocs = new Map();
+const richKey = (docs) => docs.map((d) => d.name).join('\u0000');
+let preferredFont = (() => { try { return FONT_BY_ID[localStorage.getItem('farsi-ocr:font')] ? localStorage.getItem('farsi-ocr:font') : DEFAULT_FONT; } catch { return DEFAULT_FONT; } })();
+
+function richFor(docs) {
+  const key = richKey(docs);
+  const source = plainText(docs);
+  const kept = richDocs.get(key);
+  if (kept && kept.source === source) return {entry: kept, resynced: false};
+  const entry = {source, ast: fromDocs(docs, {...defaultSettings(), font: preferredFont}), edited: false};
+  richDocs.set(key, entry);
+  return {entry, resynced: !!kept?.edited};
+}
+
+let pdfLibs = null;
+function loadScript(src) {
+  return new Promise((resolve, reject) => {
+    const s = Object.assign(document.createElement('script'), {src, async: true});
+    s.onload = resolve;
+    s.onerror = () => { s.remove(); reject(new Error('دانلود ' + src.split('/').pop() + ' ناموفق بود')); };
+    document.head.append(s);
+  });
+}
+// pdf-lib and fontkit (about 1.3 MB together) are fetched only for the first PDF.
+function loadPdfLibs() {
+  pdfLibs ||= Promise.all([
+    window.PDFLib ? null : loadScript('vendor/pdf-lib/pdf-lib.min.js'),
+    window.fontkit ? null : loadScript('vendor/pdf-lib/fontkit.umd.min.js'),
+  ]).then(() => ({PDFLib: window.PDFLib, fontkit: window.fontkit})).catch((e) => { pdfLibs = null; throw e; });
+  return pdfLibs;
+}
+
+async function saveRich(kind, ast, name) {
+  if (kind === 'docx') return download(await toDocx(ast), name + EXT.docx);
+  if (kind === 'epub') return download(await toEpub(ast, {fontBytes}), name + EXT.epub);
+  const libs = await loadPdfLibs();
+  const bytes = await toPdf(ast, {...libs, fontBytes});
+  download(new Blob([bytes], {type: 'application/pdf'}), name + EXT.pdf);
+}
+
+function openExportDialog(kind, docs) {
+  const dlg = $('export-dialog');
+  const label = FORMAT_LABEL[kind];
+  $('export-format').textContent = label;
+  dlg.querySelector('.export-format-name').textContent = label;
+  const {entry, resynced} = richFor(docs);
+  const note = $('export-rich-note');
+  note.hidden = !(entry.edited || resynced);
+  note.textContent = resynced ? 'متن تشخیص‌داده‌شده تغییر کرده بود؛ نسخهٔ قالب‌بندی‌شده از متن تازه دوباره ساخته شد.'
+    : 'قالب‌بندی‌ای که در ویرایشگر انجام دادید حفظ شده است و «ذخیرهٔ فوری» از همان استفاده می‌کند.';
+  $('export-quick').textContent = entry.edited ? '⬇ ذخیرهٔ فوری با همین قالب‌بندی' : '⬇ خیر، ذخیرهٔ فوری با تنظیمات استاندارد';
+  const fontSel = $('export-font');
+  if (!fontSel.options.length) {
+    for (const f of FONTS) fontSel.append(Object.assign(document.createElement('option'), {value: f.id, textContent: `${f.name}${f.id === DEFAULT_FONT ? ' (پیش‌فرض)' : ''}`}));
   }
+  const showFont = (id) => {
+    $('export-font-sample').style.fontFamily = `${cssFamily(id)}, Vazirmatn, Tahoma, sans-serif`;
+    fontSel.style.fontFamily = cssFamily(id);
+    $('export-font-note').textContent = FONT_BY_ID[id].note;
+    loadFontFace(id).catch(() => {});
+  };
+  fontSel.value = entry.ast.settings.font;
+  fontSel.onchange = () => {
+    preferredFont = fontSel.value;
+    try { localStorage.setItem('farsi-ocr:font', preferredFont); } catch {}
+    entry.ast.settings.font = preferredFont;
+    showFont(preferredFont);
+  };
+  showFont(fontSel.value);
+  // all five faces for the option previews (they are small and cached)
+  for (const f of FONTS) loadFontFace(f.id).then(() => {
+    const o = [...fontSel.options].find((x) => x.value === f.id); if (o) o.style.fontFamily = cssFamily(f.id);
+  }).catch(() => {});
+  $('export-status').textContent = '';
+  dlg.querySelectorAll('button').forEach((b) => { b.disabled = false; });
+  dlg.returnValue = '';
+  dlg.onclose = async () => {
+    const choice = dlg.returnValue;
+    const name = baseName(docs);
+    if (choice === 'edit') {
+      const {openEditor} = await import('./editor.js');
+      openEditor(entry.ast, {
+        format: kind,
+        onChange: (ast) => { entry.ast = ast; entry.edited = true; },
+        onSave: (format, ast) => saveRich(format, ast, name),
+      });
+    }
+  };
+  // the quick path keeps the dialog open while the file is built, to show progress and errors
+  $('export-quick').onclick = async (e) => {
+    e.preventDefault();
+    dlg.querySelectorAll('button').forEach((b) => { b.disabled = true; });
+    $('export-status').textContent = `در حال ساخت فایل ${label}…`;
+    try {
+      await saveRich(kind, entry.ast, baseName(docs));
+      dlg.close('saved');
+    } catch (error) {
+      $('export-status').textContent = `ساخت فایل ${label} ناموفق بود: ${error.message}`;
+      dlg.querySelectorAll('button').forEach((b) => { b.disabled = false; });
+    }
+  };
+  dlg.showModal();
 }
 
 // ---------------------------------------------------------------------------
