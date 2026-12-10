@@ -14,7 +14,7 @@
 import {execSync} from 'node:child_process';
 import {createHash} from 'node:crypto';
 import {cp, mkdir, readFile, rm, writeFile} from 'node:fs/promises';
-import {dirname, join} from 'node:path';
+import {basename, dirname, join} from 'node:path';
 import {fileURLToPath} from 'node:url';
 import {loadBenchmark} from './bench-data.mjs';
 
@@ -151,6 +151,27 @@ await cp(join(pdfjs, 'wasm'), join(dist, 'vendor/pdfjs/wasm'), {recursive: true}
 await cp(join(pdfjs, 'LICENSE'), join(dist, 'vendor/pdfjs/LICENSE'));
 await cp(join(nm, 'docx/dist/index.iife.js'), join(dist, 'vendor/docx/docx.iife.js'));
 await cp(join(nm, 'docx/LICENSE'), join(dist, 'vendor/docx/LICENSE'));
+// pdf-lib + fontkit for the PDF export (loaded only when a PDF is saved).
+await cp(join(nm, 'pdf-lib/dist/pdf-lib.min.js'), join(dist, 'vendor/pdf-lib/pdf-lib.min.js'));
+await cp(join(nm, 'pdf-lib/LICENSE.md'), join(dist, 'vendor/pdf-lib/LICENSE.md'));
+await cp(join(nm, '@pdf-lib/fontkit/dist/fontkit.umd.min.js'), join(dist, 'vendor/pdf-lib/fontkit.umd.min.js'));
+await put('vendor/pdf-lib/FONTKIT-LICENSE.txt', `@pdf-lib/fontkit ${JSON.parse(await readFile(join(nm, '@pdf-lib/fontkit/package.json'), 'utf8')).version}
+https://github.com/Hopding/fontkit (a fork of https://github.com/foliojs/fontkit by Devon Govett)
+License: MIT
+`);
+// Open Persian fonts (SIL OFL 1.1) for the editor and the rich exports; each
+// lives in fonts/<id>/ with its license. Loaded only on demand (src/fonts.js).
+const FONT_FILES = {
+  vazirmatn: ['vazirmatn/fonts/ttf/Vazirmatn-Regular.ttf', 'vazirmatn/fonts/ttf/Vazirmatn-Bold.ttf', 'vazirmatn/OFL.txt'],
+  sahel: ['sahel-font/dist/Sahel.ttf', 'sahel-font/dist/Sahel-Bold.ttf', 'sahel-font/LICENSE'],
+  shabnam: ['shabnam-font/dist/Shabnam.ttf', 'shabnam-font/dist/Shabnam-Bold.ttf', 'shabnam-font/LICENSE'],
+  samim: ['samim-font/dist/Samim.ttf', 'samim-font/dist/Samim-Bold.ttf', 'samim-font/LICENSE'],
+  parastoo: ['parastoo-font/dist/Parastoo.ttf', 'parastoo-font/dist/Parastoo-Bold.ttf', 'parastoo-font/LICENSE'],
+};
+for (const [id, [regular, bold, license]] of Object.entries(FONT_FILES)) {
+  for (const f of [regular, bold]) await cp(join(nm, f), join(dist, 'fonts', id, basename(f)));
+  await cp(join(nm, license), join(dist, 'fonts', id, 'OFL.txt'));
+}
 // ONNX Runtime Web (CPU/WASM build) for Bina 0.4 Microscopy.
 const ortDist = join(nm, 'onnxruntime-web/dist');
 for (const f of ['ort.wasm.min.mjs', 'ort-wasm-simd-threaded.mjs', 'ort-wasm-simd-threaded.wasm']) {

@@ -1,6 +1,6 @@
 # OCR فارسی (تحت وب، با مدل بینا)
 
-برنامهٔ وب برای تبدیل **عکس** و **PDF** فارسی به متن، با خروجی **TXT**، **Word (.docx)** و **Markdown (.md)**.
+برنامهٔ وب برای تبدیل **عکس** و **PDF** فارسی به متن، با خروجی **TXT**، **Word (.docx)**، **PDF**، **EPUB** و **Markdown (.md)**.
 
 مدل پیش‌فرض **[Bina 0.4 Microscopy](https://huggingface.co/Reza2kn/Bina-0.4-Microscopy)** ساختهٔ [Reza2kn](https://huggingface.co/Reza2kn) است
 (تشخیص خط + خوانندهٔ CTC، حدود ۱۵ مگابایت، روی CPU با ONNX Runtime Web و بدون نیاز به WebGPU)،
@@ -29,7 +29,9 @@
   به همین دلیل سایت استاتیک است و روی Cloudflare (رایگان) میزبانی می‌شود؛ فقط یک Worker کوچک فایل‌های مدل را از Hugging Face رد می‌کند.
 - بار اول حدود **۷۷۰ مگابایت** فایل مدل مستقیماً از Hugging Face دانلود و در Cache Storage مرورگر ذخیره می‌شود؛ دفعه‌های بعد از همان‌جا خوانده می‌شود.
 - PDF با [pdf.js](https://mozilla.github.io/pdf.js/) صفحه‌به‌صفحه به تصویر تبدیل می‌شود، هر صفحه با کد چیدمان خود بینا به ستون‌ها و بلوک‌ها تقسیم می‌شود و بلوک‌ها یکی‌یکی به مدل داده می‌شوند (با نمایش پیشرفت و امکان توقف).
-- خروجی Word راست‌به‌چپ است و برای هر صفحهٔ PDF یک عنوان و شکستن صفحه دارد.
+- خروجی Word، PDF و EPUB راست‌به‌چپ است و هر صفحهٔ PDF ورودی از صفحهٔ تازه شروع می‌شود. پیش از ذخیرهٔ این سه قالب، کاربر می‌تواند فونت را انتخاب کند
+  و در یک ویرایشگر سبک شبیه Word ظاهر متن (فونت، اندازه، پررنگی، رنگ، هایلایت، عنوان، فهرست، تراز) و صفحه‌بندی (A4/A5/Letter، حاشیه، شمارهٔ صفحه، شکست صفحه) را تنظیم کند.
+  PDF کاملاً در مرورگر با [pdf-lib](https://pdf-lib.js.org/) ساخته می‌شود: متن برداری و قابل انتخاب با فونت جاسازی‌شده، شکل‌دهی درست حروف، نیم‌فاصله و اعراب، و bidi برای عدد و انگلیسی وسط جملهٔ فارسی.
 - دو حالت خروجی مدل: «متن ساده» (پیشنهادی، همان حالتی که مدل با آن ارزیابی شده) و «Markdown» آزمایشی برای عنوان‌ها و جدول‌ها.
 
 ### پیش‌نیاز کاربر
@@ -104,12 +106,18 @@ python main.py
 src/                 کد برنامه (HTML/CSS/JS بدون فریم‌ورک)
   app.js             رابط کاربری، خواندن PDF/عکس، صف پردازش
   bina-client.js     ارتباط با worker مدل و worker چیدمان
-  exporters.js       ساخت TXT / Markdown / Word
+  exporters.js       ساخت TXT / Markdown و Word / EPUB از سند غنی
+  richdoc.js         مدل سند غنی (بندها، عنوان‌ها، فهرست‌ها، شکست صفحه، قالب‌بندی متن، تنظیمات صفحه)
+  export-pdf.js      ساخت PDF: bidi، شکستن سطرها، تراز و نوشتن گلیف‌های شکل‌داده‌شده
+  editor.js          ویرایشگر سبک شبیه Word
+  fonts.js           فهرست فونت‌های آزاد فارسی و بارگذاری تنبل آن‌ها
+  zip.js             نوشتن ZIP بدون فشرده‌سازی برای EPUB
   config.js          revision ثابت مدل‌ها
   ketab-core.js      پورت JavaScript پیش‌پردازش و پس‌پردازش Ketab OCR (بدون ONNX Runtime، قابل تست در Node)
   ketab-runner.js    اجرای Ketab OCR روی یک صفحه (تشخیص خط ← خواندن ← ترتیب خواندن)
   ketab-worker.js    worker مرورگر برای Ketab OCR
 scripts/test-ketab.mjs  تست ketab-core.js با خروجی‌های بستهٔ پایتونی ketab-ocr (npm test)
+scripts/test-exporters.mjs  تست خروجی‌های Word، PDF و EPUB (npm test)
 scripts/build.mjs    ساخت dist/ (کپی pdf.js و docx، دانلود و وصلهٔ فایل‌های اجرای بینا)
 scripts/worker-prelude.js  کش‌کردن فایل‌های مدل و گزارش پیشرفت دانلود داخل worker
 worker/              Cloudflare Worker: سرو dist/ و پراکسی /hf/ برای فایل‌های مدل
@@ -131,5 +139,6 @@ wrangler.jsonc       تنظیمات Worker
   تشخیص خط با PaddleOCR PP-OCRv5 mobile (Apache-2.0). فایل‌های [iw4p/ketab-ocr](https://huggingface.co/iw4p/ketab-ocr) (revision `56b63168`) بدون تغییر استفاده می‌شوند؛
   پیش‌پردازش و پس‌پردازش کتابخانهٔ آن برای سایت به JavaScript برگردانده شده و برنامهٔ کامپیوتر خود کتابخانه را بدون تغییر اجرا می‌کند.
 - **ONNX Runtime Web** (سفارشی‌شدهٔ بینا، MIT)، **@huggingface/tokenizers** (Apache-2.0)، **fast-png** (MIT): مجوزها همراه فایل‌های اجرا در `dist/bina/` منتشر می‌شوند.
-- **pdf.js** (Apache-2.0) و **docx** (MIT): مجوزها در `dist/vendor/`.
+- **pdf.js** (Apache-2.0)، **docx** (MIT)، **pdf-lib** (MIT) و **fontkit** (MIT): مجوزها در `dist/vendor/`.
+- **فونت‌های خروجی:** وزیرمتن، ساحل، شبنم، صمیم و پرستو از صابر راستی‌کردار، با مجوز **SIL Open Font License 1.1**؛ فایل‌ها و متن مجوز هر کدام در `dist/fonts/<نام>/`.
 - دقت گزارش‌شدهٔ مدل مربوط به مجموعهٔ ارزیابی خود سازنده است و برای هر ورودی تضمین نمی‌شود؛ متن خروجی را پیش از استفاده بازبینی کنید.
