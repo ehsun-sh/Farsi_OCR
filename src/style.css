@@ -441,3 +441,5 @@ dialog::backdrop { background: rgb(0 0 0 / .45); }
 .foot-col a { color: var(--text); }
 .foot-col a:hover { color: var(--accent); }
 .foot-logo { color: var(--text); text-decoration: none; }
+.made-with .heart { color: #e5484d; font-family: system-ui, sans-serif; font-variant-emoji: text; }
+.made-with a { unicode-bidi: isolate; }
