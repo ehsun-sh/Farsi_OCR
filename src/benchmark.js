@@ -251,7 +251,7 @@ async function runBenchmark() {
     }
     const result = {
       schema: 1, model: id, label: spec.label, runtime: 'web', device: spec.device + (info?.threads > 1 ? `, ${info.threads} threads` : ''),
-      appVersion: document.querySelector('.version-chip')?.textContent.replace(/^v/, '') || '',
+      appVersion: document.querySelector('meta[name=app-version]')?.content || '',
       machine: {name: $('bench-machine').value.trim() || undefined, summary: machineSummary(info)},
       date: new Date().toISOString(), runs, warmup: 1, loadSeconds: +loadSeconds.toFixed(2), pages,
     };

@@ -32,7 +32,8 @@ const state = {
 const MODEL_KEY = 'farsi-ocr:model';
 const currentModel = () => document.querySelector('input[name=model]:checked')?.value || DEFAULT_MODEL;
 const isPageModel = (model) => MODEL_BY_ID[model]?.kind === 'page';
-const modelNote = (model) => `${MODEL_BY_ID[model].label}: بار اول حدود ${fa(MODEL_BY_ID[model].downloadMB)} مگابایت دانلود می‌شود. ${MODEL_BY_ID[model].note}`;
+// Size, hardware, cache state and license are on the model cards; the note only adds what they don't say.
+const modelNote = (model) => MODEL_BY_ID[model].note || '';
 const capable = (key) => MODELS.filter((m) => m.capabilities[key]);
 const modelLoaded = () => isPageModel(currentModel()) ? !!state.pageClients[currentModel()] : !!state.client;
 const modelBusy = () => !!(state.loading || Object.values(state.pageLoading).some(Boolean));
@@ -168,6 +169,7 @@ function loadPageModel(model) {
     state.pageLoading[model] = null;
     $('clear-cache').disabled = false;
     updateButtons();
+    refreshCacheState();
   });
   updateButtons();
   return state.pageLoading[model];
@@ -238,6 +240,7 @@ function loadKoochik() {
     state.loading = null;
     $('clear-cache').disabled = false;
     updateButtons();
+    refreshCacheState();
   });
   return state.loading;
 }
@@ -886,7 +889,7 @@ function openExportDialog(kind, docs) {
   note.hidden = !(entry.edited || resynced);
   note.textContent = resynced ? 'متن تشخیص‌داده‌شده تغییر کرده بود؛ نسخهٔ قالب‌بندی‌شده از متن تازه دوباره ساخته شد.'
     : 'قالب‌بندی‌ای که در ویرایشگر انجام دادید حفظ شده است و «ذخیرهٔ فوری» از همان استفاده می‌کند.';
-  $('export-quick').textContent = entry.edited ? '⬇ ذخیرهٔ فوری با همین قالب‌بندی' : '⬇ خیر، ذخیرهٔ فوری با تنظیمات استاندارد';
+  $('export-quick').textContent = entry.edited ? '⬇ ذخیرهٔ فوری با همین قالب‌بندی' : '⬇ ذخیرهٔ فوری';
   const fontSel = $('export-font');
   if (!fontSel.options.length) {
     for (const f of FONTS) fontSel.append(Object.assign(document.createElement('option'), {value: f.id, textContent: `${f.name}${f.id === DEFAULT_FONT ? ' (پیش‌فرض)' : ''}`}));
@@ -1078,10 +1081,20 @@ function renderModelCards() {
   }
 }
 
+// After a download (or a failed one) the cache controls appear only if something is now saved.
+async function refreshCacheState() {
+  await Promise.all(MODELS.map(async (m) => { state.cached[m.id] = await modelIsCached(m.id); }));
+  renderModelCards();
+  showCacheSummary();
+}
+
 function showCacheSummary() {
   const known = MODELS.filter((m) => state.cached[m.id] !== undefined);
   const saved = MODELS.filter((m) => state.cached[m.id]);
   const el = $('cache-summary');
+  // nothing saved yet (or not known yet): no cache controls at all
+  $('clear-cache').hidden = !state.cached[currentModel()];
+  $('cache-row').hidden = known.length < MODELS.length || !saved.length;
   if (known.length < MODELS.length) { el.textContent = ''; $('clear-all-cache').hidden = true; return; }
   const total = saved.reduce((n, m) => n + m.downloadMB, 0);
   el.textContent = saved.length
@@ -1104,8 +1117,9 @@ async function applyModelChoice() {
   $('gpu-banner').hidden = !koochik || !state.gpuBanner;
   $('gpu-info').hidden = !koochik || !$('gpu-info').innerHTML;
   let note = modelNote(model);
-  if (MODEL_BY_ID[model].runtime === 'webgpu' && !state.gpuOk) note += ' تا وقتی WebGPU در دسترس نباشد، این مدل اجرا نمی‌شود.';
+  if (MODEL_BY_ID[model].runtime === 'webgpu' && !state.gpuOk) note += ' بدون WebGPU این مدل اجرا نمی‌شود.';
   $('model-note').textContent = note;
+  $('model-note').hidden = !note;
   showModelState();
   showSettingsNotes();
   updateButtons();
@@ -1113,9 +1127,6 @@ async function applyModelChoice() {
   renderModelCards();
   showCacheSummary();
   if (currentModel() === model) updateButtons();
-  if (state.cached[model] && currentModel() === model && !modelLoaded()) {
-    $('model-note').textContent = note + ' این مدل قبلاً در این مرورگر ذخیره شده و بدون دانلود دوباره بالا می‌آید.';
-  }
 }
 
 init();

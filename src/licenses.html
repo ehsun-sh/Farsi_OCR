@@ -1,0 +1,122 @@
+<!doctype html>
+<html lang="fa" dir="rtl">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>مجوزها و منابع · Farsi OCR</title>
+  <meta name="description" content="مجوز مدل‌ها، کتابخانه‌های متن‌باز و فونت‌هایی که Farsi OCR از آن‌ها استفاده می‌کند.">
+  <meta name="theme-color" content="#ffffff">
+  <script>try{var t=localStorage.getItem('farsi-ocr:theme');if(t==='light'||t==='dark')document.documentElement.dataset.theme=t}catch(e){}</script>
+  <link rel="icon" href="favicon.png" type="image/png">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Vazirmatn:wght@400;500;700&display=swap">
+  <link rel="stylesheet" href="style.css">
+  <script type="module" src="theme.js"></script>
+</head>
+<body>
+  <header class="site-header">
+    <div class="wrap bar">
+      <a class="brand" href="./" aria-label="Farsi OCR">
+        <img class="logo" src="logo.png" alt="" width="54" height="32">
+        <span class="brand-name" dir="ltr">Farsi OCR</span>
+      </a>
+      <nav class="nav">
+        <a class="btn" href="./">بازگشت به OCR</a>
+        <button id="theme-btn" class="btn theme-btn" type="button" aria-label="تم"><span class="theme-icon" aria-hidden="true">◐</span></button>
+      </nav>
+    </div>
+  </header>
+
+  <section class="top">
+    <div class="wrap">
+      <h1>مجوزها و منابع</h1>
+      <p class="lead">Farsi OCR روی کار این مدل‌ها، کتابخانه‌ها و فونت‌های آزاد ساخته شده است.</p>
+    </div>
+  </section>
+
+  <main class="wrap licenses">
+    <section class="card">
+      <h2>مدل‌ها</h2>
+      <dl class="lic-list">
+        <dt><a href="https://huggingface.co/Reza2kn/Bina-0.4-Microscopy" target="_blank" rel="noopener" dir="ltr">Bina 0.4 Microscopy</a></dt>
+        <dd>ساختهٔ <a href="https://huggingface.co/Reza2kn" target="_blank" rel="noopener" dir="ltr">Reza2kn</a> · مجوز <a href="https://creativecommons.org/licenses/by-nc/4.0/" target="_blank" rel="noopener" dir="ltr" class="nw">CC BY-NC 4.0</a> (فقط استفادهٔ غیرتجاری) ·
+          <a href="https://huggingface.co/Reza2kn/Bina-0.4-Microscopy-ONNX" target="_blank" rel="noopener">نسخهٔ مرورگری</a> · <a href="microscopy/NOTICE.txt" target="_blank">اطلاعیه</a></dd>
+        <dt><a href="https://huggingface.co/Reza2kn/Bina-0.4-Koochik" target="_blank" rel="noopener" dir="ltr">Bina 0.4 Koochik</a></dt>
+        <dd>ساختهٔ Reza2kn، بر پایهٔ <bdi dir="ltr" class="nw">NVIDIA Nemotron-3.5-Parse</bdi> · مجوز <a href="bina/LICENSE" target="_blank" dir="ltr" class="nw">OpenMDW-1.1</a> ·
+          <a href="https://huggingface.co/Reza2kn/Bina-0.4-Koochik-ONNX-WebGPU-INT4" target="_blank" rel="noopener">نسخهٔ مرورگری</a></dd>
+        <dt><a href="https://github.com/iw4p/ketab-ocr" target="_blank" rel="noopener" dir="ltr">Ketab OCR</a></dt>
+        <dd>ساختهٔ <a href="https://github.com/iw4p" target="_blank" rel="noopener" dir="ltr">iw4p</a> (با آشکارساز خط <bdi dir="ltr" class="nw">PaddleOCR PP-OCRv5</bdi>) · مجوز <a href="ketab/LICENSE.txt" target="_blank" dir="ltr" class="nw">Apache-2.0</a> ·
+          <a href="https://huggingface.co/iw4p/ketab-ocr" target="_blank" rel="noopener">وزن‌های مدل</a> · <a href="ketab/NOTICE.txt" target="_blank">اطلاعیه</a></dd>
+      </dl>
+      <p class="small muted">مدل‌های بینا بدون تغییر استفاده می‌شوند. برای Ketab OCR، پیش‌پردازش و پس‌پردازش کتابخانهٔ پایتونی آن برای مرورگر به JavaScript برگردانده شده است.</p>
+    </section>
+
+    <section class="card">
+      <h2>کتابخانه‌های متن‌باز</h2>
+      <ul class="lic-grid" dir="ltr">
+        <li><a href="vendor/ort/LICENSE" target="_blank">ONNX Runtime Web</a> <span>MIT</span></li>
+        <li><a href="bina/custom-runtime/ONNXRUNTIME-LICENSE" target="_blank">ONNX Runtime (Koochik)</a> <span>MIT</span></li>
+        <li><a href="bina/licenses/@huggingface-tokenizers-LICENSE" target="_blank">tokenizers</a> <span>Apache-2.0</span></li>
+        <li><a href="bina/licenses/fast-png-LICENSE" target="_blank">fast-png</a> <span>MIT</span></li>
+        <li><a href="vendor/pdfjs/LICENSE" target="_blank">pdf.js</a> <span>Apache-2.0</span></li>
+        <li><a href="vendor/docx/LICENSE" target="_blank">docx</a> <span>MIT</span></li>
+        <li><a href="vendor/pdf-lib/LICENSE.md" target="_blank">pdf-lib</a> <span>MIT</span></li>
+        <li><a href="vendor/pdf-lib/FONTKIT-LICENSE.txt" target="_blank">fontkit</a> <span>MIT</span></li>
+      </ul>
+    </section>
+
+    <section class="card">
+      <h2>فونت‌های خروجی</h2>
+      <p class="small muted">فونت‌های آزاد صابر راستی‌کردار، با مجوز <bdi dir="ltr" class="nw">SIL Open Font License 1.1</bdi>.</p>
+      <ul class="lic-grid">
+        <li><a href="fonts/vazirmatn/OFL.txt" target="_blank">وزیرمتن</a> <a href="https://github.com/rastikerdar/vazirmatn" target="_blank" rel="noopener" dir="ltr">Vazirmatn</a></li>
+        <li><a href="fonts/sahel/OFL.txt" target="_blank">ساحل</a> <a href="https://github.com/rastikerdar/sahel-font" target="_blank" rel="noopener" dir="ltr">Sahel</a></li>
+        <li><a href="fonts/shabnam/OFL.txt" target="_blank">شبنم</a> <a href="https://github.com/rastikerdar/shabnam-font" target="_blank" rel="noopener" dir="ltr">Shabnam</a></li>
+        <li><a href="fonts/samim/OFL.txt" target="_blank">صمیم</a> <a href="https://github.com/rastikerdar/samim-font" target="_blank" rel="noopener" dir="ltr">Samim</a></li>
+        <li><a href="fonts/parastoo/OFL.txt" target="_blank">پرستو</a> <a href="https://github.com/rastikerdar/parastoo-font" target="_blank" rel="noopener" dir="ltr">Parastoo</a></li>
+      </ul>
+    </section>
+
+    <section class="card">
+      <h2>متن اطلاعیه</h2>
+      <p class="legal" dir="ltr">Bina 0.4 Microscopy by Reza2kn, licensed under CC BY-NC 4.0 (non-commercial use only).
+        Bina 0.4 Koochik by Reza2kn, Copyright (c) 2026 NVIDIA CORPORATION &amp; AFFILIATES, licensed under OpenMDW-1.1.
+        Ketab OCR by iw4p (reader, and PaddleOCR PP-OCRv5 line detector), licensed under Apache-2.0.
+        Output fonts Vazirmatn, Sahel, Shabnam, Samim and Parastoo by Saber Rastikerdar, licensed under the SIL Open Font License 1.1.</p>
+      <p class="small muted">این سایت غیرتجاری است. متن کامل هر مجوز از پیوندهای بالا در دسترس است.</p>
+    </section>
+  </main>
+
+  <footer class="site-footer">
+    <div class="wrap foot-grid">
+      <section class="foot-col foot-brand">
+        <a class="foot-logo" href="./"><img class="logo" src="logo.png" alt="" width="54" height="32"><b dir="ltr">Farsi OCR</b></a>
+        <p class="muted">تبدیل خصوصی عکس و PDF فارسی به متن، روی مرورگر خودتان.</p>
+      </section>
+      <section class="foot-col">
+        <h3>مدل‌ها</h3>
+        <ul class="foot-list" dir="ltr">
+          <li><a href="https://huggingface.co/Reza2kn/Bina-0.4-Microscopy" target="_blank" rel="noopener">Bina 0.4 Microscopy</a></li>
+          <li><a href="https://huggingface.co/Reza2kn/Bina-0.4-Koochik" target="_blank" rel="noopener">Bina 0.4 Koochik</a></li>
+          <li><a href="https://github.com/iw4p/ketab-ocr" target="_blank" rel="noopener">Ketab OCR</a></li>
+        </ul>
+      </section>
+      <section class="foot-col">
+        <h3>پیوندها</h3>
+        <ul class="foot-list">
+          <li><a href="./#download">برنامهٔ کامپیوتر</a></li>
+          <li><a href="benchmark.html">بنچمارک</a></li>
+          <li><a href="https://github.com/ehsun-sh/Farsi_OCR" target="_blank" rel="noopener">GitHub</a></li>
+          <li><a href="https://github.com/ehsun-sh/Farsi_OCR/issues" target="_blank" rel="noopener">گزارش مشکل</a></li>
+          <li><a href="licenses.html">مجوزها و منابع</a></li>
+        </ul>
+      </section>
+    </div>
+    <div class="wrap foot-bottom">
+      <p>خروجی‌ها ممکن است خطا داشته باشند.</p>
+      <p><a href="licenses.html">مجوزها و منابع</a></p>
+    </div>
+  </footer>
+</body>
+</html>
